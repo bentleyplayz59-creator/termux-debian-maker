@@ -25,11 +25,11 @@ def init_package(name, directory="."):
         "Place package files under data/data/com.termux/files/usr/.\n", encoding="utf-8")
     return root
 
-def _tar_bytes(folder, prefix):
+def _tar_bytes(folder):
     stream = io.BytesIO()
     with tarfile.open(fileobj=stream, mode="w:gz", format=tarfile.GNU_FORMAT) as tar:
         for path in sorted(folder.iterdir()):
-            tar.add(path, arcname=f"{prefix}/{path.name}", recursive=True)
+            tar.add(path, arcname=f"./{path.name}", recursive=True)
     return stream.getvalue()
 
 def _ar_member(name, data):
@@ -63,8 +63,8 @@ def build_package(source):
         raise PackageError("Package data directory is empty.")
     members = [
         ("debian-binary", b"2.0\n"),
-        ("control.tar.gz", _tar_bytes(root / "DEBIAN", "control")),
-        ("data.tar.gz", _tar_bytes(data, "data")),
+        ("control.tar.gz", _tar_bytes(root / "DEBIAN")),
+        ("data.tar.gz", _tar_bytes(data)),
     ]
     output = root.parent / f"{fields['Package']}_{fields['Version']}_{fields['Architecture']}.deb"
     blob = b"!<arch>\n" + b"".join(_ar_member(name, body) for name, body in members)
