@@ -79,6 +79,28 @@ local_validate() {
   [[ "$name" != */* && "$name" != .* ]] || { say_error "Executable paths are not allowed."; return 1; }
   is_blocked "$name" && { say_error "Permanently blocked executable: $name"; return 1; }
   [[ "$name" == "cat" ]] && { say_error "cat is permanently blocked."; return 1; }
+  if [[ "$name" == "rm" ]]; then
+    [[ "$tier" == "2" && "${#argv[@]}" -ge 3 && "${argv[1]}" == "--" ]] || {
+      say_error "rm is limited to explicitly named regular files in the Termux home directory; use rm -- file1 file2."
+      return 1
+    }
+    local target
+    for target in "${argv[@]:2}"; do
+      [[ "$target" =~ ^[A-Za-z0-9._-]{1,128}$ && "$target" != "." && "$target" != ".." && "$target" != -* ]] || {
+        say_error "Deletion accepts simple filenames only; paths, options, and traversal are blocked."
+        return 1
+      }
+      case "$target" in
+        .ssh|.config|.termux|.local|.cache|.linux|storage|downloads|.bashrc|.bash_history|.gitconfig|.profile|.hushlogin)
+          say_error "Protected Termux configuration or data path: $target"
+          return 1 ;;
+      esac
+      [[ -f "$HOME/$target" && ! -L "$HOME/$target" ]] || {
+        say_error "Deletion target must already be a regular, non-symlink file in the Termux home directory: $target"
+        return 1
+      }
+    done
+  fi
   for arg in "${argv[@]}"; do
     if [[ "$arg" == *';'* || "$arg" == *'|'* || "$arg" == *'&'* || "$arg" == *'<'* || "$arg" == *'>'* || "$arg" == *'$'* || "$arg" == *'`'* || "$arg" == *$'\n'* || "$arg" == *$'\r'* ]]; then
       say_error "Shell metacharacters in arguments are forbidden."; return 1

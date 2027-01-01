@@ -8,6 +8,26 @@ check() {
 }
 check "pwd tier" "1" "$(tier_for pwd)"
 check "rm tier" "2" "$(tier_for rm)"
+touch "$HOME/termux-mcp-policy-a.tmp" "$HOME/termux-mcp-policy-b.tmp"
+argv=(rm -- termux-mcp-policy-a.tmp termux-mcp-policy-b.tmp)
+if local_validate "rm -- termux-mcp-policy-a.tmp termux-mcp-policy-b.tmp" 2; then
+  check "batch rm accepts two regular home files" "1" "1"
+else
+  check "batch rm accepts two regular home files" "1" "0"
+fi
+argv=(rm -rf termux-mcp-policy-a.tmp)
+if local_validate "rm -rf termux-mcp-policy-a.tmp" 2; then
+  check "recursive rm rejected locally" "0" "1"
+else
+  check "recursive rm rejected locally" "0" "0"
+fi
+argv=(rm -- ../termux-mcp-policy-a.tmp)
+if local_validate "rm -- ../termux-mcp-policy-a.tmp" 2; then
+  check "path traversal rejected locally" "0" "1"
+else
+  check "path traversal rejected locally" "0" "0"
+fi
+rm -f "$HOME/termux-mcp-policy-a.tmp" "$HOME/termux-mcp-policy-b.tmp"
 check "git status tier" "1" "$(tier_for git status)"
 check "git push rejected category" "BLOCK_GIT_UPLOAD" "$(tier_for git push)"
 check "cat hard block" "0" "$(is_blocked cat; printf '%s' "$?")"

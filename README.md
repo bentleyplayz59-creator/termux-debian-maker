@@ -61,7 +61,7 @@ Pairing the phone is not the same as authorizing an MCP client. Complete MCP OAu
 - High-risk alerts from the Worker appear in red with the attempted command and reason.
 - Commands are run one at a time through the Worker's shared FIFO queue.
 
-The listener runs in the current Termux session. Android controls creation of separate Termux sessions; this program does not pretend to create a new tab. Ctrl+C stops the foreground listener.
+The `delete_files` MCP tool accepts a comma-separated list of 1–20 simple filenames and queues one `rm -- file1 file2` operation, so the entire batch receives one approval prompt. The companion independently restricts deletion to existing regular, non-symlink files directly inside `$HOME`; directories, path components, traversal, and protected Termux configuration paths are rejected. Recursive deletion remains hard-blocked.\n\nThe listener runs in the current Termux session. Android controls creation of separate Termux sessions; this program does not pretend to create a new tab. Ctrl+C stops the foreground listener.
 
 ## Debian package builder
 
