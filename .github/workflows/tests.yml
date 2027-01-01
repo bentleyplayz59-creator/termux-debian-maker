@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate Bash syntax
         run: bash -n bin/termux-mcp
+      - name: Validate Cloudflare Worker syntax
+        run: node --check worker/worker.js
       - name: Run Python policy tests
         run: python3 -m unittest discover -s tests -p 'test_*.py'
       - name: Run native policy checks
