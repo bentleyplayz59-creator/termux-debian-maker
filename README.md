@@ -13,13 +13,13 @@ The companion checks for required commands and reports what's missing. It does n
 
 ## Install
 
-Download the latest `termux-mcp.deb` release asset and install it with:
+Download the `termux-mcp-deb` artifact from the latest successful run of the [Native Termux package workflow](https://github.com/bentleyplayz59-creator/termux-debian-maker/actions/workflows/tests.yml). GitHub provides the artifact as a ZIP; extract it, then install the included package:
 
 ```sh
 dpkg -i termux-mcp.deb
 ```
 
-The package installs one command: `termux-mcp`.
+The package installs one command: `termux-mcp`. No Python or Node.js installation is involved.
 
 ## Commands
 
