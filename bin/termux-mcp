@@ -1,0 +1,275 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Native Bash companion. Agent-provided command text is never evaluated by a shell.
+BASE="https://termux-mcp-bridge.bentleyplayz37.workers.dev"
+CFGDIR="${HOME}/.config/termux-mcp-bridge"
+TOKEN_FILE="$CFGDIR/device-token"
+GIT_FILE="$CFGDIR/git-restriction"
+STOP_FILE="$CFGDIR/stop"
+
+say_error() { printf 'termux-mcp: %s\n' "$*" >&2; }
+need_tools() {
+  local missing=()
+  command -v curl >/dev/null 2>&1 || missing+=("curl")
+  command -v base64 >/dev/null 2>&1 || missing+=("base64")
+  command -v tr >/dev/null 2>&1 || missing+=("tr")
+  if (("${#missing[@]}")); then
+    say_error "Required Termux utilities are unavailable: ${missing[*]}."
+    say_error "Nothing was installed. This companion needs curl for HTTPS and base64/tr for the text protocol."
+    return 1
+  fi
+  return 0
+}
+ensure_config() {
+  if [[ ! -s "$TOKEN_FILE" ]]; then
+    say_error "Device is not paired. Run: termux-mcp setup"
+    return 1
+  fi
+  return 0
+}
+decode64() { printf '%s' "$1" | base64 -d 2>/dev/null; }
+encode64_file() { base64 < "$1" | tr -d '\n'; }
+is_blocked() {
+  case "$1" in
+    cat|sh|bash|zsh|dash|ash|eval|exec|source|find|dd|mkfs|mkfs.*|fdisk|gdisk|parted|wipefs|badblocks|shred|wipe|srm|stress|stress-ng|fallocate|su|tsu|sudo|doas|chroot|unshare|nsenter|umount|reboot|shutdown|halt|poweroff|killall|ncat)
+      return 0 ;;
+  esac
+  return 1
+}
+tier_for() {
+  local name="$1" sub="${2:-}"
+  case "$name" in
+    git)
+      case "$sub" in
+        push|init|clone)
+          printf 'BLOCK_GIT_UPLOAD\n'; return 0 ;;
+        status|log|diff|show|branch|tag|remote|rev-parse|blame|shortlog|reflog)
+          printf '1\n'; return 0 ;;
+        add|commit|pull|fetch|merge|rebase|checkout|switch|restore|reset|stash|clean)
+          printf '2\n'; return 0 ;;
+      esac ;;
+    pkg)
+      case "$sub" in list-installed|list-all|search|show) printf '1\n'; return 0;; install|upgrade|update|uninstall) printf '2\n'; return 0;; esac ;;
+    apt)
+      case "$sub" in list) printf '1\n'; return 0;; install|update|upgrade) printf '2\n'; return 0;; esac ;;
+    apt-cache)
+      case "$sub" in search|show) printf '1\n'; return 0;; esac ;;
+    dpkg)
+      [[ "$sub" == "-l" ]] && { printf '1\n'; return 0; } ;;
+    npm)
+      case "$sub" in list) printf '1\n'; return 0;; install|run|test|build) printf '2\n'; return 0;; esac ;;
+    pip) [[ "$sub" == "list" ]] && { printf '1\n'; return 0; } ;;
+    cargo) [[ "$sub" == "tree" ]] && { printf '1\n'; return 0; } ;;
+  esac
+  case " pwd ls tree realpath dirname basename stat file du df head tail wc nl grep egrep fgrep rg fd ack strings xxd hexdump od diff cmp comm md5sum sha1sum sha256sum sha512sum echo printf sort uniq cut paste join tr fold fmt column rev tac jq yq xmllint whoami id groups uname hostname uptime date cal free vmstat iostat ps pgrep pidof lsof printenv env which whereis type command getprop ip ifconfig netstat ss ping traceroute dig nslookup host whois " in
+    *" $name "*) printf '1\n'; return 0 ;;
+  esac
+  case " mkdir touch cp mv rm rmdir ln chmod chown tee truncate tar zip unzip gzip gunzip bzip2 bunzip2 xz unxz 7z sed awk gawk patch dos2unix unix2dos curl wget ssh scp sftp rsync nc netcat socat kill pkill nohup screen tmux termux-wake-lock termux-wake-unlock termux-reload-settings termux-open-url termux-clipboard-get termux-clipboard-set termux-notification termux-toast node deno go rustc cargo make cmake gcc clang javac java npx yarn pnpm bun " in
+    *" $name "*) printf '2\n'; return 0 ;;
+  esac
+  printf '0\n'
+}
+local_validate() {
+  local command_text="$1" tier="$2" arg
+  if [[ "$command_text" == *';'* || "$command_text" == *'|'* || "$command_text" == *'&'* || "$command_text" == *'<'* || "$command_text" == *'>'* || "$command_text" == *'$'* || "$command_text" == *'`'* || "$command_text" == *$'\n'* || "$command_text" == *$'\r'* ]]; then
+    say_error "Shell syntax, chaining, redirection and substitutions are forbidden."; return 1
+  fi
+  (("${#argv[@]}" > 0)) || { say_error "Empty argv."; return 1; }
+  local name="${argv[0]}" sub="${argv[1]:-}"
+  [[ "$name" != */* && "$name" != .* ]] || { say_error "Executable paths are not allowed."; return 1; }
+  is_blocked "$name" && { say_error "Permanently blocked executable: $name"; return 1; }
+  [[ "$name" == "cat" ]] && { say_error "cat is permanently blocked."; return 1; }
+  for arg in "${argv[@]}"; do
+    if [[ "$arg" == *';'* || "$arg" == *'|'* || "$arg" == *'&'* || "$arg" == *'<'* || "$arg" == *'>'* || "$arg" == *'$'* || "$arg" == *'`'* || "$arg" == *$'\n'* || "$arg" == *$'\r'* ]]; then
+      say_error "Shell metacharacters in arguments are forbidden."; return 1
+    fi
+  done
+  if [[ "$name" == "gh" ]]; then say_error "GitHub CLI operations are blocked. Use git-upload instead."; return 1; fi
+  if [[ "$name" == "command" ]]; then
+    [[ "${#argv[@]}" -eq 3 && "$sub" == "-v" ]] || { say_error "command is restricted to command -v for an allowlisted binary."; return 1; }
+  fi
+  if [[ "$name" == "env" && "${#argv[@]}" -ne 1 ]]; then say_error "env may only list the current environment."; return 1; fi
+  if [[ "$name" == "ping" && ! ( "${#argv[@]}" -eq 4 && "${argv[1]}" == "-c" && "${argv[2]}" == "4" ) ]]; then
+    say_error "ping is restricted to exactly four packets."; return 1
+  fi
+  if [[ "$name" == "ip" && !( "$sub" == "addr" && "${#argv[@]}" -eq 2 ) && !( "$sub" == "route" && "${#argv[@]}" -eq 2 ) ]]; then
+    say_error "ip is limited to read-only ip addr and ip route."; return 1
+  fi
+  if [[ "$name" == "ifconfig" && "${#argv[@]}" -ne 1 ]]; then say_error "ifconfig is read-only."; return 1; fi
+  if [[ "$name" == "dpkg" && !( "$sub" == "-l" && "${#argv[@]}" -eq 2 ) ]]; then say_error "dpkg is limited to dpkg -l."; return 1; fi
+  if [[ "$name" == "git" ]]; then
+    case "$sub" in push|init|clone)
+      say_error "Git publishing/repository creation is blocked. Use git-upload instead."; return 1 ;;
+    esac
+    if [[ "$sub" == "remote" && "${#argv[@]}" -gt 2 ]]; then
+      case "${argv[2]}" in add|remove|rename|set-url) say_error "Git remote changes are blocked. Use git-upload."; return 1;; esac
+    fi
+    for arg in "${argv[@]:2}"; do
+      case "$arg" in --output|--ext-diff|--textconv|--exec-path|-d|-D|--delete|-m|-M|--move|expire) say_error "Git mutation or external helper option blocked."; return 1;; esac
+    done
+  fi
+  local expected
+  expected="$(tier_for "$name" "$sub")"
+  [[ "$expected" == "$tier" ]] || { say_error "Command is not allowed at the supplied safety tier."; return 1; }
+  return 0
+}
+post_form() {
+  local path="$1" token="$2"; shift 2
+  curl --silent --show-error --fail --max-time 20 -H "Authorization: Bearer $token" -X POST "$BASE$path" "$@"
+}
+do_setup() {
+  need_tools || return 1
+  mkdir -p "$CFGDIR" || return 1
+  chmod 700 "$CFGDIR" 2>/dev/null || true
+  local password response token
+  printf 'Pairing with %s\n' "$BASE"
+  read -r -s -p "Pairing password: " password
+  printf '\n'
+  [[ -n "$password" ]] || { say_error "Password cannot be empty."; return 1; }
+  response="$(curl --silent --show-error --fail --max-time 20 -X POST --data-urlencode "password=$password" "$BASE/device/pair-shell")" || {
+    unset password; say_error "Pairing failed. Check the password and network connection."; return 1;
+  }
+  unset password
+  token="${response//$'\r'/}"
+  token="${token//$'\n'/}"
+  [[ "$token" =~ ^[A-Za-z0-9_-]{32,}$ ]] || { say_error "Unexpected pairing response."; return 1; }
+  printf '%s\n' "$token" > "$TOKEN_FILE"
+  chmod 600 "$TOKEN_FILE"
+  printf 'Pairing successful. Password was not saved. Run: termux-mcp on\n'
+}
+do_status() {
+  need_tools && ensure_config || return 1
+  local token response
+  token="$(<"$TOKEN_FILE")"
+  response="$(post_form /device/heartbeat-shell "$token")" || { say_error "Bridge did not accept the device token."; return 1; }
+  printf 'Cloudflare bridge: online\nGit restriction: '
+  if [[ -f "$GIT_FILE" && "$(<"$GIT_FILE")" == "off" ]]; then printf 'OFF\n'; else printf 'ON\n'; fi
+}
+do_toggle_git() {
+  mkdir -p "$CFGDIR" || return 1
+  if [[ -f "$GIT_FILE" && "$(<"$GIT_FILE")" == "off" ]]; then
+    printf 'on\n' > "$GIT_FILE"; printf 'Git restriction: ON\n'
+  else
+    printf 'off\n' > "$GIT_FILE"; printf 'Git restriction: OFF (ordinary Git writes still require approval; publishing and repository creation remain blocked)\n'
+  fi
+}
+do_unpair() {
+  need_tools && ensure_config || return 1
+  local token
+  token="$(<"$TOKEN_FILE")"
+  post_form /device/unpair-shell "$token" >/dev/null || { say_error "Unpair request failed."; return 1; }
+  rm -f "$TOKEN_FILE"
+  printf 'Device unpaired; local token removed.\n'
+}
+do_off() {
+  mkdir -p "$CFGDIR" || return 1
+  printf 'stop\n' > "$STOP_FILE"
+  printf 'Stop signal saved; listener will stop on its next poll.\n'
+}
+do_on() {
+  need_tools && ensure_config || return 1
+  local token response kind command_id lock_token tier command_b64 count i item decoded alert_cmd alert_category alert_reason
+  token="$(<"$TOKEN_FILE")"
+  rm -f "$STOP_FILE"
+  printf '\033[2J\033[H'
+  printf 'Termux connection successful.\n'
+  printf 'Check with your agent to confirm connectivity.\n'
+  printf 'Listener active in this Termux session. Press Ctrl+C to stop.\n\n'
+  while [[ ! -f "$STOP_FILE" ]]; do
+    response="$(post_form /device/next-shell "$token" 2>/dev/null)" || { sleep 3; continue; }
+    mapfile -t lines <<< "$response"
+    kind="${lines[0]:-}"
+    case "$kind" in
+      EMPTY|BUSY|"") sleep 1; continue ;;
+      ALERT)
+        alert_cmd="$(decode64 "${lines[1]:-}")"
+        alert_category="$(decode64 "${lines[2]:-}")"
+        alert_reason="$(decode64 "${lines[3]:-}")"
+        printf '\033[1;31m[BLOCKED — HIGH-RISK AGENT REQUEST]\033[0m\n'
+        printf 'The agent attempted this blocked command:\nCommand: %s\nCategory: %s\nReason: %s\nNothing was executed.\n\n' "$alert_cmd" "$alert_category" "$alert_reason"
+        continue ;;
+      TASK)
+        command_id="$(decode64 "${lines[1]:-}")"
+        lock_token="$(decode64 "${lines[2]:-}")"
+        tier="${lines[3]:-0}"
+        command_b64="${lines[4]:-}"
+        count="${lines[5]:-0}"
+        [[ "$count" =~ ^[0-9]{1,2}$ ]] || { say_error "Invalid argv count."; sleep 1; continue; }
+        local command_text
+        command_text="$(decode64 "$command_b64")"
+        argv=()
+        for ((i=0; i<count; i++)); do
+          item="$(decode64 "${lines[$((6+i))]:-}")"
+          argv+=("$item")
+        done
+        if ! local_validate "$command_text" "$tier"; then
+          local err="Rejected by local Termux policy."
+          local err64
+          err64="$(printf '%s' "$err" | base64 | tr -d '\n')"
+          post_form /device/result-shell "$token" --data-urlencode "command_id=$command_id" --data-urlencode "lock_token=$lock_token" --data-urlencode "stdout_b64=" --data-urlencode "stderr_b64=$err64" --data-urlencode "exit_code=126" >/dev/null 2>&1 || true
+          continue
+        fi
+        if [[ "$tier" == "2" ]]; then
+          printf '\n\033[1;33m[APPROVAL REQUIRED]\033[0m\nExact command: %s\nPotential risk: This operation may modify files, install software, transfer data or change device state.\n' "$command_text"
+          local answer
+          read -r -p "APPROVE? y/N: " answer
+          if [[ "$answer" != "y" && "$answer" != "Y" ]]; then
+            local denied="Denied on device; not executed."
+            local denied64
+            denied64="$(printf '%s' "$denied" | base64 | tr -d '\n')"
+            post_form /device/result-shell "$token" --data-urlencode "command_id=$command_id" --data-urlencode "lock_token=$lock_token" --data-urlencode "stdout_b64=" --data-urlencode "stderr_b64=$denied64" --data-urlencode "exit_code=125" >/dev/null 2>&1 || true
+            printf 'Denied. Not executed.\n\n'
+            continue
+          fi
+        fi
+        local out_file err_file rc out64 err64
+        out_file="$(mktemp)" || continue
+        err_file="$(mktemp)" || { rm -f "$out_file"; continue; }
+        ( "${argv[@]}" ) >"$out_file" 2>"$err_file"
+        rc=$?
+        out64="$(encode64_file "$out_file")"
+        err64="$(encode64_file "$err_file")"
+        post_form /device/result-shell "$token" --data-urlencode "command_id=$command_id" --data-urlencode "lock_token=$lock_token" --data-urlencode "stdout_b64=$out64" --data-urlencode "stderr_b64=$err64" --data-urlencode "exit_code=$rc" >/dev/null 2>&1 || say_error "Could not send command result."
+        printf 'Command completed (code %s).\n' "$rc"
+        if [[ -s "$out_file" ]]; then printf '%s\n' '--- stdout ---'; sed -n '1,160p' "$out_file"; fi
+        if [[ -s "$err_file" ]]; then printf '%s\n' '--- stderr ---' >&2; sed -n '1,120p' "$err_file" >&2; fi
+        rm -f "$out_file" "$err_file"
+        printf '\nWaiting for next command...\n\n'
+        ;;
+      *) say_error "Unrecognized bridge response."; sleep 1 ;;
+    esac
+  done
+  printf 'Listener stopped. Pairing remains saved.\n'
+}
+package_init() {
+  local name="$1" root
+  [[ "$name" =~ ^[a-z0-9][a-z0-9+.-]+$ ]] || { say_error "Invalid Debian package name."; return 1; }
+  root="$PWD/$name"
+  [[ ! -e "$root" ]] || { say_error "Target already exists; refusing to overwrite."; return 1; }
+  mkdir -p "$root/DEBIAN" "$root/usr/share/doc/$name" || return 1
+  printf 'Package: %s\nVersion: 1.0.0\nArchitecture: all\nMaintainer: Package Maintainer <maintainer@example.invalid>\nDescription: %s package for Termux\n' "$name" "$name" > "$root/DEBIAN/control"
+  printf 'Put files under usr/bin, usr/share, etc. in this package root.\n' > "$root/usr/share/doc/$name/README"
+  printf 'Created %s\nEdit DEBIAN/control and add payload under usr/ before building.\n' "$root"
+}
+package_build() {
+  local root="$1" name
+  command -v dpkg-deb >/dev/null 2>&1 || { say_error "dpkg-deb is unavailable in this Termux installation."; return 1; }
+  [[ -f "$root/DEBIAN/control" && -d "$root/usr" ]] || { say_error "Expected DEBIAN/control and usr/ in package directory."; return 1; }
+  name="$(sed -n 's/^Package: //p' "$root/DEBIAN/control" | head -n 1)"
+  [[ -n "$name" ]] || { say_error "Missing Package field."; return 1; }
+  dpkg-deb --build "$root" "$PWD/$name.deb"
+}
+main() {
+  local action="${1:-help}"
+  case "$action" in
+    setup) do_setup ;;
+    on) do_on ;;
+    off) do_off ;;
+    status) do_status ;;
+    unpair) do_unpair ;;
+    toggle) [[ "${2:-}" == "git" ]] && do_toggle_git || { say_error "Usage: termux-mcp toggle git"; return 2; } ;;
+    package)
+      case "${2:-}" in init) package_init "${3:-}";; build) package_build "${3:-}";; *) say_error "Usage: termux-mcp package init NAME | termux-mcp package build DIRECTORY"; return 2;; esac ;;
+    *) printf 'Usage: termux-mcp {setup|on|off|status|unpair|toggle git|package init NAME|package build DIRECTORY}\n' ;;
+  esac
+}
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi

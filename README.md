@@ -1,61 +1,56 @@
 # Termux Debian Maker
 
-A Termux-oriented Debian-format package builder and guarded companion for the Termux MCP bridge.
+A native Termux toolchain. The MCP companion is a Bash program and does **not** require Python, Node.js, Ruby, Perl, or another language runtime.
 
-Termux is not a standard Debian installation. It uses a Debian-derived package format with its own repositories, filesystem paths and Android ABI. Packages must use Termux's filesystem layout and target architecture.
+## Requirements already provided by a normal Termux installation
 
-## Package builder
+- Termux's Bash
+- `curl` for HTTPS requests
+- `base64` and `tr` from Termux core utilities
+- `dpkg-deb` only if you use the optional Debian package builder
 
-```sh
-termux-mcp package init my-termux-tool
-# Edit DEBIAN/control and the data/data/com.termux/files/usr/ payload.
-termux-mcp package build my-termux-tool
-```
+The companion checks for required commands and reports what's missing. It does not install or update anything.
 
-The builder creates a Debian ar archive with control and data tarballs. It does not run package maintainer scripts. Set Architecture to the device's actual Termux architecture (commonly aarch64) or all for architecture-independent packages. Inspect package contents before installing.
+## Install
 
-## Install the tool
-
-Python 3 and pip are required. From a checkout, run `python -m pip install --user .` and ensure `$HOME/.local/bin` is on PATH.
-
-## Install the CLI
-
-On Termux, install Python if needed, then install the current project directly from its GitHub source archive:
+Download the latest `termux-mcp.deb` release asset and install it with:
 
 ```sh
-python -m pip install --user https://github.com/bentleyplayz59-creator/termux-debian-maker/archive/refs/heads/main.zip
+dpkg -i termux-mcp.deb
 ```
 
-This downloads the source archive without requiring a manual repository clone. Ensure `$HOME/.local/bin` is on PATH.
+The package installs one command: `termux-mcp`.
 
-## MCP commands
+## Commands
 
 ```text
-termux-mcp setup       Pair this device; prompts for the Cloudflare pairing password
-termux-mcp on          Clear the terminal and start the companion
-termux-mcp off         Signal an active companion to stop
-termux-mcp status      Check pairing and local policy
-termux-mcp toggle git  Toggle the Git publishing/repository-creation restriction
-termux-mcp unpair      Revoke pairing and remove the local device token
+termux-mcp setup       Pair the phone; securely prompts for the Cloudflare pairing password
+termux-mcp on          Clear the display and start the listener
+termux-mcp off         Ask the listener to stop
+termux-mcp status      Check the saved device token against Cloudflare
+termux-mcp toggle git  Toggle the local Git write policy
+termux-mcp unpair      Revoke the device pairing and remove its local token
+termux-mcp package init NAME
+termux-mcp package build DIRECTORY
 ```
 
-The bridge URL is built in: `https://termux-mcp-bridge.bentleyplayz37.workers.dev`. The pairing password is sent over HTTPS and never saved. The returned device token is stored in `~/.config/termux-mcp-bridge/config.json` with restrictive permissions.
+The Worker address is built in: `https://termux-mcp-bridge.bentleyplayz37.workers.dev`. The pairing password is sent over HTTPS and is not stored. The device token is saved under `~/.config/termux-mcp-bridge/` with restrictive file permissions.
 
-MCP clients separately use the Cloudflare Worker OAuth flow at `https://termux-mcp-bridge.bentleyplayz37.workers.dev/mcp`. The phone pairing password is not the MCP OAuth login.
+MCP agents still use the Worker's OAuth authorization flow separately. Pairing the phone is not the same as authorizing an MCP client.
 
-## Safety
+## Safety and execution model
 
-- Agent commands are parsed into argv arrays and run with `subprocess.run(..., shell=False)`.
-- Shell interpreters, shell evaluation, `cat`, shell chaining, pipes, redirection, substitutions and unknown executables are rejected.
-- Tier 1 commands use the local allowlist. Tier 2 shows the exact command and a risk explanation, then requires `APPROVE? y/N`; anything other than `y` denies execution.
-- High-risk blocked requests produce a red warning and are never executed.
-- Git publishing and repository creation are blocked by default. Agents are directed to the user's `git-upload` alternative. Disabling the local restriction still leaves Git write operations in Tier 2.
-- No shell is used to execute agent-provided command text.
+- The Worker sends a structured, base64-framed line protocol to the native Bash companion. No JSON parser or external runtime is needed on the phone.
+- The companion reconstructs an argv array and executes it as `"${argv[@]}"`. It never uses `eval`, `bash -c`, `sh -c`, or command-string expansion.
+- Tier 1 is automatically accepted only after local allowlist checks.
+- Tier 2 prints the exact command and asks `APPROVE? y/N`; anything except an explicit `y` denies it.
+- Hard-blocked commands, including `cat`, shell interpreters and destructive system utilities, are never executed.
+- Git publishing and repository creation are rejected with guidance to use `git-upload`.
+- High-risk alerts from the Worker appear in red with the exact attempted command and reason.
+- Commands are run one at a time through the Worker's shared FIFO queue.
 
-The listener runs in the current Termux session. This package does not silently create another Termux tab; Android session creation is controlled by Termux. Ctrl+C stops the foreground listener.
+The listener runs in the current Termux session. Android controls creation of separate Termux sessions; this program does not pretend to create a new tab. Ctrl+C stops the foreground listener.
 
-The Worker must forward blocked-request alert records to the device queue for every blocked attempt to appear as a red warning. This behavior still requires separate Worker verification.
+## Debian package builder
 
-## Tests
-
-Run `python -m unittest discover -s tests -v`.
+`termux-mcp package init NAME` creates a package skeleton with `DEBIAN/control` and `usr/`. Add payload files under `usr/bin`, `usr/share`, and other prefix-relative paths. Then run `termux-mcp package build DIRECTORY` to invoke Termux's existing `dpkg-deb`. It does not run package maintainer scripts.
