@@ -43,5 +43,18 @@ class PolicyTests(unittest.TestCase):
             with self.assertRaises(PackageError):
                 init_package("sample-termux-package", tmp)
 
+    def test_ip_restricted_to_read_only_queries(self):
+        with self.assertRaises(GuardError):
+            parse("ip link set wlan0 up", ["ip", "link", "set", "wlan0", "up"], 1)
+
+    def test_ifconfig_cannot_change_interface(self):
+        with self.assertRaises(GuardError):
+            parse("ifconfig wlan0 down", ["ifconfig", "wlan0", "down"], 1)
+
+    def test_git_remote_write_rejected(self):
+        with self.assertRaises(GuardError):
+            parse("git remote add origin https://example.invalid/repo.git",
+                  ["git", "remote", "add", "origin", "https://example.invalid/repo.git"], 1)
+
 if __name__ == "__main__":
     unittest.main()
