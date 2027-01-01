@@ -60,7 +60,12 @@ def parse(command, argv, tier, git_enabled=True):
         sub=a[1] if len(a)>1 else ""
         if sub in {"push","init","clone"} and git_enabled:
             raise GuardError("Git publishing/repository creation is disabled. Use git-upload instead.")
-        expected=1 if sub in G1 else 2 if sub in G2 else 0
+        if sub == "remote" and len(a) > 2 and a[2] in {"add","remove","rename","set-url"}:
+            if git_enabled:
+                raise GuardError("Changing Git remotes is disabled. Use git-upload for GitHub repository operations.")
+            expected = 2
+        else:
+            expected=1 if sub in G1 else 2 if sub in G2 else 0
     elif base=="gh":
         if len(a)>1 and a[1:3]==["repo","create"]:
             raise GuardError("Use git-upload repo [name] [private] for repository creation.")
@@ -71,7 +76,25 @@ def parse(command, argv, tier, git_enabled=True):
     if expected!=tier or expected==0: raise GuardError("Command is not allowlisted at the supplied tier.")
     if base=="command" and not (len(a)==3 and a[1]=="-v" and a[2] in T1|T2): raise GuardError("command is limited to command -v for allowlisted names.")
     if base=="env" and len(a)!=1: raise GuardError("env is restricted to listing the current environment; it cannot launch commands or alter variables.")
-    if base=="ping" and a[1:]!=["-c","4"]: raise GuardError("ping is limited to exactly four packets.")
+    if base=="ping" and not (len(a)==4 and a[1:3]==["-c","4"] and not a[3].startswith("-")):
+        raise GuardError("ping is limited to exactly four packets to one hostname or IP.")
+    if base=="ip" and a[1:] not in (["addr"],["route"]):
+        raise GuardError("ip is limited to read-only ip addr and ip route.")
+    if base=="ifconfig" and len(a)!=1:
+        raise GuardError("ifconfig is limited to displaying interface status; configuration changes are blocked.")
+    if base=="git":
+        sub=a[1] if len(a)>1 else ""
+        rest=a[2:]
+        if sub=="remote" and rest not in ([],["-v"],["--verbose"]):
+            raise GuardError("Only git remote listing is allowed at Tier 1.")
+        if sub=="branch" and any(x in rest for x in ("-d","-D","--delete","-m","-M","--move","--set-upstream-to")):
+            raise GuardError("Git branch mutation is not permitted through the read-only inspection command.")
+        if sub=="tag" and any(x in rest for x in ("-d","-a","-s","-f","--delete","--force")):
+            raise GuardError("Git tag creation/deletion is not permitted through the read-only inspection command.")
+        if sub=="reflog" and any(x in rest for x in ("expire","delete")):
+            raise GuardError("Git reflog mutation is blocked.")
+        if any(x in rest for x in ("--output","--ext-diff","--textconv","--exec-path")):
+            raise GuardError("Git output redirection and external helpers are disabled.")
     if base=="dpkg" and a[1:]!=["-l"]: raise GuardError("dpkg is limited to dpkg -l.")
     if tier==1 and any(x.startswith(("--output","--exec","-exec")) for x in a[1:]): raise GuardError("This option is not permitted in Tier 1.")
     if base=="git" and any(x in a[1:] for x in ("--ext-diff","--textconv")): raise GuardError("External Git helpers are disabled.")
