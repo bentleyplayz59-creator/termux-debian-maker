@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "termux-debian-maker"
+version = "0.1.0"
+description = "Termux package scaffolding and guarded Termux MCP companion"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+termux-mcp = "termux_mcp.cli:main"
+termux-agent-on = "termux_mcp.cli:agent_entry"
+
+[tool.setuptools.packages.find]
+include = ["termux_mcp*"]
