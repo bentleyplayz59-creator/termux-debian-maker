@@ -1,3 +1,5 @@
+import io
+import tarfile
 import tempfile
 import unittest
 from termux_mcp.client import GuardError, parse
@@ -35,7 +37,21 @@ class PolicyTests(unittest.TestCase):
             root = init_package("sample-termux-package", tmp)
             deb = build_package(root)
             self.assertTrue(deb.is_file())
-            self.assertEqual(deb.read_bytes()[:8], b"!<arch>\n")
+            blob = deb.read_bytes()
+            self.assertEqual(blob[:8], b"!<arch>\\n")
+            pos = 8
+            members = {}
+            while pos < len(blob):
+                header = blob[pos:pos + 60]
+                name = header[:16].decode("ascii").strip().rstrip("/")
+                size = int(header[48:58].decode("ascii").strip())
+                pos += 60
+                members[name] = blob[pos:pos + size]
+                pos += size + (size % 2)
+            control = tarfile.open(fileobj=io.BytesIO(members["control.tar.gz"]), mode="r:gz")
+            data = tarfile.open(fileobj=io.BytesIO(members["data.tar.gz"]), mode="r:gz")
+            self.assertIn("./control", control.getnames())
+            self.assertTrue(any(name.startswith("./data/data/com.termux/") for name in data.getnames()))
 
     def test_package_init_refuses_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
