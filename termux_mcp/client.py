@@ -47,16 +47,24 @@ def setup():
     token=r.get("device_token")
     if r.get("paired") is not True or not isinstance(token,str) or len(token)<32: raise GuardError("Pairing failed.")
     save({"bridge_url":BASE,"device_token":token,"paired_at":int(time.time())})
-    print("Pairing successful. Password was not saved. Run termux-agent-on.")
+    print("Pairing successful. Password was not saved. Run termux-mcp on.")
 
-def parse(command, argv, tier):
+def parse(command, argv, tier, git_enabled=True):
     if not isinstance(command,str) or not command or len(command)>2048 or any(c in META or ord(c)<32 or ord(c)==127 for c in command): raise GuardError("Shell syntax, redirection, chaining and control characters are forbidden.")
     try: a=shlex.split(command,posix=True)
     except ValueError: raise GuardError("Malformed command quoting.")
     if not a or len(a)>64 or argv!=a: raise GuardError("Invalid command or server argv mismatch.")
     base=a[0].lower()
     if "/" in base or base.startswith(".") or base=="cat" or base in BLOCK: raise GuardError("Executable is permanently blocked or not a command name.")
-    if base=="git": expected=1 if len(a)>1 and a[1] in G1 else 2 if len(a)>1 and a[1] in G2 else 0
+    if base=="git":
+        sub=a[1] if len(a)>1 else ""
+        if sub in {"push","init","clone"} and git_enabled:
+            raise GuardError("Git publishing/repository creation is disabled. Use git-upload instead.")
+        expected=1 if sub in G1 else 2 if sub in G2 else 0
+    elif base=="gh":
+        if len(a)>1 and a[1:3]==["repo","create"]:
+            raise GuardError("Use git-upload repo [name] [private] for repository creation.")
+        raise GuardError("GitHub CLI operations are blocked. Use git-upload for repository operations.")
     elif base in SUB:
         safe,approval=SUB[base]; expected=1 if len(a)>1 and a[1] in safe else 2 if len(a)>1 and a[1] in approval else 0
     else: expected=1 if base in T1 else 2 if base in T2 else 0
@@ -96,12 +104,12 @@ def send_result(cfg,task,out):
     request("/device/result",{"command_id":task["command_id"],"lock_token":task["lock_token"],**out},cfg["device_token"])
 
 def agent_on():
-    cfg=config(); token=cfg["device_token"]
+    cfg=config(); token=cfg["device_token"]; stop_file=CFGDIR/"stop"; git_enabled=cfg.get("git_restriction", True); stop_file.unlink(missing_ok=True)
     print("\033[2J\033[H",end="")
     print("Termux connection successful.")
     print("Check with your agent to confirm connectivity.")
     print("Listener active in this Termux session. Ctrl+C stops it.\n")
-    while True:
+    while not stop_file.exists():
         try:
             r=request("/device/next",{},token)
             alert=r.get("alert")
@@ -119,7 +127,7 @@ def agent_on():
             if reason:
                 print("\033[1;31m[BLOCKED — HIGH RISK]\033[0m "+reason)
                 send_result(cfg,r,{"stdout":"","stderr":reason,"exit_code":126}); continue
-            try: argv=parse(cmd,r.get("argv"),tier)
+            try: argv=parse(cmd,r.get("argv"),tier,git_enabled)
             except GuardError as e:
                 send_result(cfg,r,{"stdout":"","stderr":str(e),"exit_code":126}); print("Rejected:",e); continue
             if tier==2:
@@ -139,7 +147,18 @@ def agent_on():
         except Exception as e: print("Listener error:",e); time.sleep(3)
 
 def status():
-    c=config(); request("/device/heartbeat",{},c["device_token"]); print("Cloudflare accepted the saved device token.")
+    c=config(); request("/device/heartbeat",{},c["device_token"])
+    print("Cloudflare accepted the saved device token.")
+    print("Git restriction: "+("ON" if c.get("git_restriction", True) else "OFF"))
+
+def toggle_git():
+    c=config(); c["git_restriction"]=not c.get("git_restriction", True); save(c)
+    print("Git restriction: "+("ON" if c["git_restriction"] else "OFF"))
+
+def stop_listener():
+    CFGDIR.mkdir(parents=True,exist_ok=True)
+    (CFGDIR/"stop").write_text("stop\n")
+    print("Stop signal saved; the active listener will stop on its next poll.")
 def unpair():
     c=config(); request("/device/unpair",{},c["device_token"])
     try: CFG.unlink()

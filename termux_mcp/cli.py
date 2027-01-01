@@ -1,17 +1,22 @@
-import argparse, sys
-from .client import GuardError, setup, status, unpair, agent_on
+import argparse
+import sys
+from .client import GuardError, setup, status, unpair, agent_on, toggle_git, stop_listener
 
 def main():
-    p=argparse.ArgumentParser(prog="termux-mcp",description="Pair and manage the Termux MCP companion")
-    s=p.add_subparsers(dest="action",required=True)
-    for name,helptext in [("setup","Pair this Termux installation"),("status","Check the pairing"),("unpair","Revoke pairing"),("agent-on","Run the foreground listener")]:
-        s.add_parser(name,help=helptext)
-    a=p.parse_args()
+    p = argparse.ArgumentParser(prog="termux-mcp", description="Termux MCP companion")
+    s = p.add_subparsers(dest="action", required=True)
+    for name in ("setup", "on", "off", "status", "unpair"):
+        s.add_parser(name)
+    t = s.add_parser("toggle")
+    t.add_argument("policy", choices=["git"])
+    a = p.parse_args()
     try:
-        {"setup":setup,"status":status,"unpair":unpair,"agent-on":agent_on}[a.action]()
+        if a.action == "toggle":
+            toggle_git()
+        else:
+            {"setup": setup, "on": agent_on, "off": stop_listener, "status": status, "unpair": unpair}[a.action]()
     except GuardError as e:
-        print("Error:",e,file=sys.stderr)
+        print("Error:", e, file=sys.stderr)
 
-def agent_entry():
-    try: agent_on()
-    except GuardError as e: print("Error:",e,file=sys.stderr)
+if __name__ == "__main__":
+    main()
