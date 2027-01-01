@@ -18,6 +18,16 @@ The builder creates a Debian ar archive with control and data tarballs. It does 
 
 Python 3 and pip are required. From a checkout, run `python -m pip install --user .` and ensure `$HOME/.local/bin` is on PATH.
 
+## Install the CLI
+
+On Termux, install Python if needed, then install the current project directly from its GitHub source archive:
+
+```sh
+python -m pip install --user https://github.com/bentleyplayz59-creator/termux-debian-maker/archive/refs/heads/main.zip
+```
+
+This downloads the source archive without requiring a manual repository clone. Ensure `$HOME/.local/bin` is on PATH.
+
 ## MCP commands
 
 ```text
