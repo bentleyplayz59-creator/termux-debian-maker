@@ -1,20 +1,24 @@
 # Termux Debian Maker
 
-A Termux-oriented Python package and guarded companion for the Termux MCP bridge.
+A Termux-oriented Debian-format package builder and guarded companion for the Termux MCP bridge.
 
-Termux is not a standard Debian installation. It uses a Debian-derived package format with its own repositories, filesystem paths and Android ABI. This project targets Termux-compatible installation and packaging.
+Termux is not a standard Debian installation. It uses a Debian-derived package format with its own repositories, filesystem paths and Android ABI. Packages must use Termux's filesystem layout and target architecture.
 
-## Install
-
-Python 3 and pip are required. If Python is not installed, install it through Termux's package manager. From a checkout of this repository:
+## Package builder
 
 ```sh
-python -m pip install --user .
+termux-mcp package init my-termux-tool
+# Edit DEBIAN/control and the data/data/com.termux/files/usr/ payload.
+termux-mcp package build my-termux-tool
 ```
 
-Ensure `$HOME/.local/bin` is on PATH if the command is not found.
+The builder creates a Debian ar archive with control and data tarballs. It does not run package maintainer scripts. Set Architecture to the device's actual Termux architecture (commonly aarch64) or all for architecture-independent packages. Inspect package contents before installing.
 
-## One command interface
+## Install the tool
+
+Python 3 and pip are required. From a checkout, run `python -m pip install --user .` and ensure `$HOME/.local/bin` is on PATH.
+
+## MCP commands
 
 ```text
 termux-mcp setup       Pair this device; prompts for the Cloudflare pairing password
@@ -40,10 +44,8 @@ MCP clients separately use the Cloudflare Worker OAuth flow at `https://termux-m
 
 The listener runs in the current Termux session. This package does not silently create another Termux tab; Android session creation is controlled by Termux. Ctrl+C stops the foreground listener.
 
-The Worker must forward blocked-request alert records to the device queue for every blocked attempt to appear as a red message. This behavior still requires separate Worker verification.
+The Worker must forward blocked-request alert records to the device queue for every blocked attempt to appear as a red warning. This behavior still requires separate Worker verification.
 
 ## Tests
 
-```sh
-python -m unittest discover -s tests -v
-```
+Run `python -m unittest discover -s tests -v`.

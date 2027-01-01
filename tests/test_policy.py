@@ -1,5 +1,7 @@
+import tempfile
 import unittest
 from termux_mcp.client import GuardError, parse
+from termux_mcp.packaging import PackageError, init_package, build_package
 
 class PolicyTests(unittest.TestCase):
     def test_cat_blocked(self):
@@ -24,9 +26,22 @@ class PolicyTests(unittest.TestCase):
         with self.assertRaises(GuardError):
             parse("ping example.com", ["ping", "example.com"], 1)
 
-    def test_git_push_uses_git_upload(self):
+    def test_git_push_redirects_to_git_upload(self):
         with self.assertRaisesRegex(GuardError, "git-upload"):
             parse("git push origin main", ["git", "push", "origin", "main"], 2)
+
+    def test_deb_package_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = init_package("sample-termux-package", tmp)
+            deb = build_package(root)
+            self.assertTrue(deb.is_file())
+            self.assertEqual(deb.read_bytes()[:8], b"!<arch>\\n")
+
+    def test_package_init_refuses_overwrite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            init_package("sample-termux-package", tmp)
+            with self.assertRaises(PackageError):
+                init_package("sample-termux-package", tmp)
 
 if __name__ == "__main__":
     unittest.main()
