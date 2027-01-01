@@ -35,7 +35,7 @@ class PolicyTests(unittest.TestCase):
             root = init_package("sample-termux-package", tmp)
             deb = build_package(root)
             self.assertTrue(deb.is_file())
-            self.assertEqual(deb.read_bytes()[:8], b"!<arch>\\n")
+            self.assertEqual(deb.read_bytes()[:8], b"!<arch>\n")
 
     def test_package_init_refuses_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
