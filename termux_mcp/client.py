@@ -126,9 +126,15 @@ def execute(a,tier):
 def send_result(cfg,task,out):
     request("/device/result",{"command_id":task["command_id"],"lock_token":task["lock_token"],**out},cfg["device_token"])
 
+def clear_terminal():
+    subprocess.run(["clear"], check=False)
+    sys.stdout.write("\033[3J")
+    sys.stdout.flush()
+
+
 def agent_on():
     cfg=config(); token=cfg["device_token"]; stop_file=CFGDIR/"stop"; git_enabled=cfg.get("git_restriction", True); stop_file.unlink(missing_ok=True)
-    print("\033[2J\033[H",end="")
+    clear_terminal()
     print("Termux connection successful.")
     print("Check with your agent to confirm connectivity.")
     print("Listener active in this Termux session. Ctrl+C stops it.\n")

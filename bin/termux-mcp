@@ -7,6 +7,7 @@ GIT_FILE="$CFGDIR/git-restriction"
 STOP_FILE="$CFGDIR/stop"
 
 say_error() { printf 'termux-mcp: %s\n' "$*" >&2; }
+clear_terminal() { clear && printf '\e[3J'; }
 need_tools() {
   local missing=()
   command -v curl >/dev/null 2>&1 || missing+=("curl")
@@ -170,7 +171,7 @@ do_on() {
   local token response kind command_id lock_token tier command_b64 count i item decoded alert_cmd alert_category alert_reason
   token="$(<"$TOKEN_FILE")"
   rm -f "$STOP_FILE"
-  printf '\033[2J\033[H'
+  clear_terminal
   printf 'Termux connection successful.\n'
   printf 'Check with your agent to confirm connectivity.\n'
   printf 'Listener active in this Termux session. Press Ctrl+C to stop.\n\n'

@@ -2,10 +2,19 @@ import io
 import tarfile
 import tempfile
 import unittest
-from termux_mcp.client import GuardError, parse
+from contextlib import redirect_stdout
+from unittest.mock import patch
+from termux_mcp.client import GuardError, parse, clear_terminal
 from termux_mcp.packaging import PackageError, init_package, build_package
 
 class PolicyTests(unittest.TestCase):
+    def test_clear_terminal_clears_screen_and_scrollback(self):
+        output = io.StringIO()
+        with patch("termux_mcp.client.subprocess.run") as run, redirect_stdout(output):
+            clear_terminal()
+        run.assert_called_once_with(["clear"], check=False)
+        self.assertEqual(output.getvalue(), "\033[3J")
+
     def test_cat_blocked(self):
         with self.assertRaises(GuardError):
             parse("cat README.md", ["cat", "README.md"], 1)

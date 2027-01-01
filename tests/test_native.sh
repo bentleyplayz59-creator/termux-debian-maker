@@ -12,4 +12,6 @@ check "git status tier" "1" "$(tier_for git status)"
 check "git push rejected category" "BLOCK_GIT_UPLOAD" "$(tier_for git push)"
 check "cat hard block" "0" "$(is_blocked cat; printf '%s' "$?")"
 check "unknown command" "0" "$(tier_for unknown-binary)"
+clear() { printf 'CLEAR'; }
+check "clear screen and scrollback" $'CLEAR\e[3J' "$(clear_terminal)"
 if (( failures == 0 )); then printf 'All native policy checks passed.\n'; else printf '%s policy checks failed.\n' "$failures"; fi
