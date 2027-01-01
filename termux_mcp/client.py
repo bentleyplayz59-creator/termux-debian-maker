@@ -12,7 +12,7 @@ G2=set("init clone add commit push pull fetch merge rebase checkout switch resto
 SUB={"pkg":({"list-installed","list-all","search","show"},{"install","upgrade","update","uninstall"}),"apt":({"list"},{"install","update","upgrade"}),"apt-cache":({"search","show"},set()),"dpkg":({"-l"},set()),"npm":({"list"},{"install","run","test","build"}),"pip":({"list"},set()),"cargo":({"tree"},set())}
 BLOCK={"cat","sh","bash","zsh","eval","exec","source","find","dd","mkfs","mkfs.ext4","mkfs.vfat","mkfs.f2fs","fdisk","gdisk","parted","wipefs","badblocks","shred","wipe","srm","stress","stress-ng","fallocate","su","tsu","sudo","doas","chroot","unshare","nsenter","umount","reboot","shutdown","halt","poweroff","killall","ncat"}
 BAD=[re.compile(x,re.I) for x in [r"\brm\s+.*(?:-[a-z]*r[a-z]*f|--recursive)",r"\bfind\b.*(?:-delete|-exec\s+rm)",r"\b(dd|mkfs(?:\.\w+)?|fdisk|gdisk|parted|wipefs|badblocks)\b",r"/dev/(?:zero|urandom|random|block/)",r"\b(stress|stress-ng|fallocate)\b",r"\b(curl|wget)\b.*\|\s*(sh|bash)",r"\b(eval|exec)\b|\b(bash|sh|zsh)\s+-c\b",r"\b(su|tsu|sudo|doas|chroot|unshare|nsenter|umount)\b",r"\b(reboot|shutdown|halt|poweroff)\b",r"\b(am\s+(start|broadcast)|pm\s+(uninstall|clear)|settings\s+put)\b",r"\bchmod\b.*(?:-R\s+777|777\s+/)|\bchown\b.*-R",r"\b(killall|pkill\s+-9)\b|\bkill\s+-9\s+-1\b",r"\b(nc|ncat)\b.*-e\b"]]
-META=set(";|&<>$\n\r")+{chr(96)}
+META=set(";|&<>$\n\r")|{chr(96)}
 class GuardError(Exception): pass
 
 def request(path, data=None, token=None):
