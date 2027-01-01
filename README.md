@@ -1,13 +1,13 @@
 # Termux Debian Maker
 
-A native Termux toolchain. The MCP companion is a Bash program and does **not** require Python, Node.js, Ruby, Perl, or another language runtime.
+A native Termux toolchain and guarded MCP device companion. The packaged companion is a Bash program and does **not** require Python, Node.js, Ruby, Perl, or another language runtime.
 
-## Requirements already provided by a normal Termux installation
+## Requirements
 
-- Termux's Bash
+- Termux Bash
 - `curl` for HTTPS requests
 - `base64` and `tr` from Termux core utilities
-- `dpkg-deb` only if you use the optional Debian package builder
+- `dpkg-deb` only when using the optional package builder
 
 The companion checks for required commands and reports what's missing. It does not install or update anything.
 
@@ -19,7 +19,7 @@ Download the `termux-mcp-deb` artifact from the latest successful run of the [Na
 dpkg -i termux-mcp.deb
 ```
 
-The package payload uses Termux’s actual Android prefix path (`data/data/com.termux/files/usr/bin/termux-mcp`), not Debian’s `/usr/bin`. It installs one command: `termux-mcp`. No Python or Node.js installation is involved.
+The package payload uses Termux's Android prefix path (`data/data/com.termux/files/usr/bin/termux-mcp`), not Debian's `/usr/bin`. It installs one command: `termux-mcp`.
 
 ## Commands
 
@@ -34,23 +34,35 @@ termux-mcp package init NAME
 termux-mcp package build DIRECTORY
 ```
 
-The Worker address is built in: `https://termux-mcp-bridge.bentleyplayz37.workers.dev`. The pairing password is sent over HTTPS and is not stored. The device token is saved under `~/.config/termux-mcp-bridge/` with restrictive file permissions.
+The Worker address is built in: <https://termux-mcp-bridge.bentleyplayz37.workers.dev>. The pairing password is sent over HTTPS and is not stored. The device token is saved under `~/.config/termux-mcp-bridge/` with restrictive file permissions.
 
-MCP agents still use the Worker's OAuth authorization flow separately. Pairing the phone is not the same as authorizing an MCP client.
+## MCP OAuth is separate from phone pairing
+
+ChatGPT and other MCP clients authenticate directly with the Cloudflare Worker. The Termux companion is a device-pairing and command-polling client; it does not hold MCP OAuth client credentials and does not perform the browser authorization flow.
+
+The Worker supports dynamic client registration, OAuth authorization code with PKCE S256, public clients using `token_endpoint_auth_method: none`, refresh tokens, and the `termux` scope (with optional `offline_access`). Access and refresh tokens have one-year lifetimes. OAuth metadata is published at:
+
+- <https://termux-mcp-bridge.bentleyplayz37.workers.dev/.well-known/oauth-authorization-server>
+- <https://termux-mcp-bridge.bentleyplayz37.workers.dev/.well-known/oauth-protected-resource>
+- <https://termux-mcp-bridge.bentleyplayz37.workers.dev/.well-known/oauth-protected-resource/mcp>
+
+The MCP endpoint is <https://termux-mcp-bridge.bentleyplayz37.workers.dev/mcp>. It supports JSON-RPC POST and authenticated GET/SSE. See [OAuth compatibility details](docs/OAUTH-COMPATIBILITY.md).
+
+Pairing the phone is not the same as authorizing an MCP client. Complete MCP OAuth in the MCP client, and complete device pairing with `termux-mcp setup`.
 
 ## Safety and execution model
 
-- The Worker sends a structured, base64-framed line protocol to the native Bash companion. No JSON parser or external runtime is needed on the phone.
-- The companion reconstructs an argv array and executes it as `"${argv[@]}"`. It never uses `eval`, `bash -c`, `sh -c`, or command-string expansion.
+- The Worker sends structured, base64-framed commands to the native Bash companion.
+- The companion reconstructs an argv array and executes it as `"\${argv[@]}"`. It never uses `eval`, `bash -c`, `sh -c`, or command-string expansion.
 - Tier 1 is automatically accepted only after local allowlist checks.
 - Tier 2 prints the exact command and asks `APPROVE? y/N`; anything except an explicit `y` denies it.
-- Hard-blocked commands, including `cat`, shell interpreters and destructive system utilities, are never executed.
+- Hard-blocked commands, including `cat`, shell interpreters, and destructive system utilities, are never executed.
 - Git publishing and repository creation are rejected with guidance to use `git-upload`.
-- High-risk alerts from the Worker appear in red with the exact attempted command and reason.
+- High-risk alerts from the Worker appear in red with the attempted command and reason.
 - Commands are run one at a time through the Worker's shared FIFO queue.
 
 The listener runs in the current Termux session. Android controls creation of separate Termux sessions; this program does not pretend to create a new tab. Ctrl+C stops the foreground listener.
 
 ## Debian package builder
 
-`termux-mcp package init NAME` creates a package skeleton with `DEBIAN/control` and `usr/`. Add payload files under `usr/bin`, `usr/share`, and other prefix-relative paths. Then run `termux-mcp package build DIRECTORY` to invoke Termux's existing `dpkg-deb`. It does not run package maintainer scripts.
+`termux-mcp package init NAME` creates a package skeleton with `DEBIAN/control` and a Termux-compatible payload directory. Add payload files under `data/data/com.termux/files/usr/bin`, `share`, and other prefix-relative paths. Then run `termux-mcp package build DIRECTORY` to invoke Termux's existing `dpkg-deb`. It does not run package maintainer scripts.

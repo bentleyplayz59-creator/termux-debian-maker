@@ -18,6 +18,8 @@ jobs:
         run: bash -n bin/termux-mcp
       - name: Run native policy checks
         run: bash tests/test_native.sh
+      - name: Check live MCP OAuth discovery compatibility
+        run: bash tests/test_oauth_metadata.sh
       - name: Build Debian package
         run: |
           mkdir -p package/data/data/com.termux/files/usr/bin
@@ -25,7 +27,7 @@ jobs:
           mkdir -p package/DEBIAN
           cat > package/DEBIAN/control <<'EOF'
           Package: termux-mcp
-          Version: 0.3.0
+          Version: 0.3.1
           Architecture: all
           Maintainer: Termux Debian Maker
           Description: Native Bash Termux MCP companion
