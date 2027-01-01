@@ -19,7 +19,7 @@ Download the `termux-mcp-deb` artifact from the latest successful run of the [Na
 dpkg -i termux-mcp.deb
 ```
 
-The package installs one command: `termux-mcp`. No Python or Node.js installation is involved.
+The package payload uses Termux’s actual Android prefix path (`data/data/com.termux/files/usr/bin/termux-mcp`), not Debian’s `/usr/bin`. It installs one command: `termux-mcp`. No Python or Node.js installation is involved.
 
 ## Commands
 

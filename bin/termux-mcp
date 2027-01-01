@@ -253,7 +253,7 @@ package_init() {
 package_build() {
   local root="$1" name
   command -v dpkg-deb >/dev/null 2>&1 || { say_error "dpkg-deb is unavailable in this Termux installation."; return 1; }
-  [[ -f "$root/DEBIAN/control" && -d "$root/usr" ]] || { say_error "Expected DEBIAN/control and usr/ in package directory."; return 1; }
+  [[ -f "$root/DEBIAN/control" && -d "$root/data/data/com.termux/files/usr" ]] || { say_error "Expected DEBIAN/control and data/data/com.termux/files/usr/ in package directory."; return 1; }
   name="$(sed -n 's/^Package: //p' "$root/DEBIAN/control" | head -n 1)"
   [[ -n "$name" ]] || { say_error "Missing Package field."; return 1; }
   dpkg-deb --build "$root" "$PWD/$name.deb"

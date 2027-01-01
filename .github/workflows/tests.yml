@@ -20,8 +20,8 @@ jobs:
         run: bash tests/test_native.sh
       - name: Build Debian package
         run: |
-          mkdir -p package/usr/bin
-          install -m 0755 bin/termux-mcp package/usr/bin/termux-mcp
+          mkdir -p package/data/data/com.termux/files/usr/bin
+          install -m 0755 bin/termux-mcp package/data/data/com.termux/files/usr/bin/termux-mcp
           mkdir -p package/DEBIAN
           cat > package/DEBIAN/control <<'EOF'
           Package: termux-mcp
@@ -35,6 +35,7 @@ jobs:
         run: |
           dpkg-deb --info termux-mcp.deb
           dpkg-deb --contents termux-mcp.deb
+          dpkg-deb --contents termux-mcp.deb | grep -F "./data/data/com.termux/files/usr/bin/termux-mcp"
       - uses: actions/upload-artifact@v4
         with:
           name: termux-mcp-deb
