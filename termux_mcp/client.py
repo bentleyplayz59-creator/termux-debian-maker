@@ -138,7 +138,8 @@ def agent_on():
             alert=r.get("alert")
             if alert:
                 print("\033[1;31m[BLOCKED — HIGH-RISK AGENT REQUEST]\033[0m")
-                print("The agent attempted a command blocked by device policy.")
+                print("The agent attempted this blocked command:")
+                print("Command: "+str(alert.get("command","[unavailable]"))[:500])
                 print("Category: "+str(alert.get("category","High risk"))[:160])
                 print("Reason: "+str(alert.get("reason","Permanently blocked."))[:300])
                 print("Nothing was executed.\n"); continue
