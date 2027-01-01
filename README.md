@@ -46,7 +46,7 @@ The MCP client uses the Worker OAuth flow. The pairing password is only for pair
 - Unknown commands, unknown tiers and mismatched server argv are rejected.
 - Output is bounded and execution has time limits.
 
-This local check is a second safety layer. The deployed Worker classifier also needs strict per-command argument validation before this should be treated as production-ready. The current Worker classifier primarily classifies the executable and subcommand; do not assume that alone makes every possible argument safe.
+This local check is a second safety layer. The deployed Worker classifier also needs strict per-command argument validation before this should be treated as production-ready. The current Worker classifier primarily classifies the executable and subcommand; do not assume that alone makes every possible argument safe.\n\nThe red terminal alert renderer is present in the companion, but the currently deployed Worker does not yet forward blocked-command alerts to the device queue. A blocked request is still returned to the MCP agent; it will not yet appear as a red message in this Termux session. The Worker update needed for alert forwarding was not applied, so the existing Worker secrets and deployment were left untouched.
 
 ## Tests
 
