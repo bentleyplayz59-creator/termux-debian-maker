@@ -62,7 +62,7 @@ def parse(command, argv, tier):
     else: expected=1 if base in T1 else 2 if base in T2 else 0
     if expected!=tier or expected==0: raise GuardError("Command is not allowlisted at the supplied tier.")
     if base=="command" and not (len(a)==3 and a[1]=="-v" and a[2] in T1|T2): raise GuardError("command is limited to command -v for allowlisted names.")
-    if base=="env" and any("=" in x for x in a[1:]): raise GuardError("Environment assignments are not accepted.")
+    if base=="env" and len(a)!=1: raise GuardError("env is restricted to listing the current environment; it cannot launch commands or alter variables.")
     if base=="ping" and a[1:]!=["-c","4"]: raise GuardError("ping is limited to exactly four packets.")
     if base=="dpkg" and a[1:]!=["-l"]: raise GuardError("dpkg is limited to dpkg -l.")
     if tier==1 and any(x.startswith(("--output","--exec","-exec")) for x in a[1:]): raise GuardError("This option is not permitted in Tier 1.")
