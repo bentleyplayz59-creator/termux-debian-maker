@@ -38,7 +38,7 @@ class PolicyTests(unittest.TestCase):
             deb = build_package(root)
             self.assertTrue(deb.is_file())
             blob = deb.read_bytes()
-            self.assertEqual(blob[:8], b"!<arch>\\n")
+            self.assertEqual(blob[:8], b"!<arch>\n")
             pos = 8
             members = {}
             while pos < len(blob):
