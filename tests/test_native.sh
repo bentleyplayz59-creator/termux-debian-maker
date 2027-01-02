@@ -59,25 +59,38 @@ if local_validate "termux-mcp on" 2; then
 else
   check "other termux-mcp controls rejected" "0" "0"
 fi
-# Approval must be visible on the controlling terminal and require a fresh challenge.
+# Approval is plain yes/no and the request ID can be authorized from a second session.
 native="$(dirname "$0")/../bin/termux-mcp"
 worker="$(dirname "$0")/../worker/worker.js"
-if grep -Fq 'read -r -p "Approve this exact command?' "$native"; then
-  check "old bare-y approval prompt removed" "0" "1"
+if grep -Fq 'Y %s' "$native" || grep -Fq 'challenge' "$native"; then
+  check "challenge-code approval removed" "0" "1"
 else
-  check "old bare-y approval prompt removed" "0" "0"
+  check "challenge-code approval removed" "0" "0"
 fi
-if grep -Fq 'To approve, type exactly: Y %s' "$native" &&
-   grep -Fq 'answer </dev/tty' "$native" &&
-   grep -Fq '"y $challenge"|"yes $challenge"' "$native"; then
-  check "fresh challenge is displayed and required on controlling terminal" "1" "1"
+if grep -Fq 'read -r -t 1 answer </dev/tty' "$native" &&
+   grep -Fq 'y|yes)' "$native" &&
+   grep -Fq 'n|no)' "$native"; then
+  check "foreground approval accepts plain yes/no" "1" "1"
 else
-  check "fresh challenge is displayed and required on controlling terminal" "1" "0"
+  check "foreground approval accepts plain yes/no" "1" "0"
 fi
-if grep -Fq 'y|yes)' "$native"; then
-  check "bare Y cannot approve" "0" "1"
+if grep -Fq 'authorize) do_authorize' "$native" &&
+   grep -Fq 'termux-mcp authorize %s' "$native"; then
+  check "second-session authorize command is available and request ID is displayed" "1" "1"
 else
-  check "bare Y cannot approve" "0" "0"
+  check "second-session authorize command is available and request ID is displayed" "1" "0"
+fi
+if grep -Fq '/device/approval-status-shell' "$native" &&
+   grep -Fq 'APPROVED FROM SECOND SESSION' "$native"; then
+  check "listener observes second-session approval without blocking" "1" "1"
+else
+  check "listener observes second-session approval without blocking" "1" "0"
+fi
+if grep -Fq 'u.pathname==="/device/approval-status-shell"' "$worker" &&
+   grep -Fq 'tmx:approval:"+id' "$worker"; then
+  check "Worker exposes authenticated approval status" "1" "1"
+else
+  check "Worker exposes authenticated approval status" "1" "0"
 fi
 pid_line="$(grep -F 'PID_FILE' "$native" | grep -F 'printf' || true)"
 if [[ "$pid_line" == *'$$'* ]]; then

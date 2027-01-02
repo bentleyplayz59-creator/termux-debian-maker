@@ -64,6 +64,13 @@ if(u.pathname==="/device/approval-shell"&&req.method==="POST"){
  if(decision==="yes"){v.status="queued";v.approved=true;await P(e,"tmx:cmd:"+id,v,86400);await R(e,["RPUSH","tmx:queue",id]);return new Response("APPROVED\\n")}
  v.status="denied";v.approved=false;await P(e,"tmx:cmd:"+id,v,86400);return new Response("DENIED\\n");
 }
+if(u.pathname==="/device/approval-status-shell"&&req.method==="POST"){
+ const x=new URLSearchParams(await req.text()),id=x.get("command_id")||"",v=await record(e,id);
+ if(!v||v.tier!==2||v.approval_required!==true||v.dangerous===true)return new Response("NOT_FOUND\\n",{status:404});
+ const decision=await G(e,"tmx:approval:"+id);
+ const state=decision==="yes"?"APPROVED":decision==="no"?"DENIED":v.status==="awaiting_approval"?"PENDING":"NOT_FOUND";
+ return new Response([state,enc(v.command)].join("\\n")+"\\n",{headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
+}
 if(u.pathname==="/device/next-shell"&&req.method==="POST"){
  await R(e,["SET","tmx:heartbeat",String(Date.now()),"EX","120"]);
  const pending=await R(e,["LPOP","tmx:alerts"]);
