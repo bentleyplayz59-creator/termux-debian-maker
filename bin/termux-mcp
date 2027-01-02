@@ -251,6 +251,7 @@ do_listener() {
         approval_cmd="$(decode64 "${lines[2]:-}")"
         printf '\n[APPROVAL REQUIRED]\nCommand: %s\n' "$approval_cmd"
         read -r -p "Approve this exact command? [y/N] " approval_answer
+        approval_answer="$(printf '%s' "$approval_answer" | tr -d '[:space:]')"
         case "${approval_answer,,}" in
           y|yes) approval_decision="yes" ;;
           *) approval_decision="no" ;;
