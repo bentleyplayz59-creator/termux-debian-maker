@@ -25,7 +25,7 @@ The package payload uses Termux's Android prefix path (`data/data/com.termux/fil
 
 ```text
 termux-mcp setup       Pair the phone; securely prompts for the Cloudflare pairing password
-termux-mcp on          Start the listener in the background; keep using this shell
+termux-mcp on          Start the visible foreground listener; use another session for shell commands
 termux-mcp off         Ask the listener to stop
 termux-mcp logs        Show the last 80 lines of listener activity
 termux-mcp status      Check the saved device token against Cloudflare
@@ -61,11 +61,11 @@ Pairing the phone is not the same as authorizing an MCP client. Complete MCP OAu
 - Git publishing and repository creation are rejected with guidance to use `git-upload`.
 - High-risk alerts from the Worker appear in red with the attempted command and reason.
 - Commands are run one at a time through the Worker's shared FIFO queue.
-- `termux-mcp on` launches the listener in the background and returns control to the Termux prompt; it no longer clears the screen or occupies the active shell.
+- `termux-mcp on` runs the listener in the foreground and keeps approval requests, blocked requests, and command results visible in the active Termux terminal. Open another Termux session for normal shell commands.
 - `termux-mcp off` is the only `termux-mcp` command the agent may request. It is Tier 2 and requires an explicit yes in chat; after approval, it stops the listener. Other `termux-mcp` subcommands remain unavailable to agents.
-- Listener output is written to `~/.config/termux-mcp-bridge/listener.log`; use `termux-mcp logs` to inspect it.
+- Listener output is shown live in the foreground and also written to `~/.config/termux-mcp-bridge/listener.log`; use `termux-mcp logs` from another session to inspect it.
 
-The `delete_files` MCP tool accepts a comma-separated list of 1–20 simple filenames and queues one `rm -- file1 file2` operation, so the entire batch waits for an explicit yes/no decision through `approve_command`; no response means nothing is deleted. The companion independently restricts deletion to existing regular, non-symlink files directly inside `$HOME`; directories, path components, traversal, and protected Termux configuration paths are rejected. Recursive deletion remains hard-blocked.\n\nThe listener runs as a background process so the same Termux shell remains available for normal commands. Use `termux-mcp off` to stop it, `termux-mcp status` to check pairing, and `termux-mcp logs` to inspect recent activity.
+The `delete_files` MCP tool accepts a comma-separated list of 1â20 simple filenames and queues one `rm -- file1 file2` operation, so the entire batch waits for an explicit yes/no decision through `approve_command`; no response means nothing is deleted. The companion independently restricts deletion to existing regular, non-symlink files directly inside `$HOME`; directories, path components, traversal, and protected Termux configuration paths are rejected. Recursive deletion remains hard-blocked.\n\nThe listener intentionally takes over its terminal in the foreground so requests and results remain visible. Open another Termux session for other commands. Use `termux-mcp off` from that other session to stop it, `termux-mcp status` to check pairing, and `termux-mcp logs` to inspect recent activity.
 
 ## Debian package builder
 
