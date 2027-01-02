@@ -56,7 +56,7 @@ Pairing the phone is not the same as authorizing an MCP client. Complete MCP OAu
 - The Worker sends structured, base64-framed commands to the native Bash companion.
 - The companion reconstructs an argv array and executes it as `"\${argv[@]}"`. It never uses `eval`, `bash -c`, `sh -c`, or command-string expansion.
 - Tier 1 is automatically accepted only after local allowlist checks.
-- Tier 2 commands are held by the Worker and do not reach the device until the user explicitly answers `yes` or `no` in chat and `approve_command` records the decision. `yes` queues the exact command; `no` marks it denied. No response means nothing executes. The device companion independently refuses any Tier 2 task without the Worker's explicit `YES` approval marker.
+- Tier 2 commands are sent to the foreground listener as approval requests. The listener displays the exact command and waits for `y` or `n`; only `y` queues the command, while `n` denies it. No response means nothing executes. An atomic one-time decision prevents duplicate approvals, and the device companion independently refuses any Tier 2 task without an explicit `YES` approval marker.
 - Hard-blocked commands, including `cat`, shell interpreters, and destructive system utilities, are never executed.
 - Git publishing and repository creation are rejected with guidance to use `git-upload`.
 - High-risk alerts from the Worker appear in red with the attempted command and reason.
