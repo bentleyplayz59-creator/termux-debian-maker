@@ -34,8 +34,21 @@ check "cat hard block" "0" "$(is_blocked cat; printf '%s' "$?")"
 check "unknown command" "0" "$(tier_for unknown-binary)"
 clear() { printf 'CLEAR'; }
 check "clear screen and scrollback" $'CLEAR\e[3J' "$(clear_terminal)"
-# Approval is handled through the MCP yes/no tool, never by reading listener stdin.
-if grep -Fq 'read -r -p "APPROVE?' "$(dirname "$0")/../bin/termux-mcp"; then
+check "termux-mcp off tier" "2" "$(tier_for termux-mcp off)"
+check "termux-mcp on is not agent-allowlisted" "0" "$(tier_for termux-mcp on)"
+argv=(termux-mcp off)
+if local_validate "termux-mcp off" 2; then
+  check "exact listener stop command accepted" "1" "1"
+else
+  check "exact listener stop command accepted" "1" "0"
+fi
+argv=(termux-mcp on)
+if local_validate "termux-mcp on" 2; then
+  check "other termux-mcp controls rejected" "0" "1"
+else
+  check "other termux-mcp controls rejected" "0" "0"
+fi
+if grep -Fq 'APPROVE? y/N' "$(dirname "$0")/../bin/termux-mcp"; then
   check "no terminal-only approval prompt" "0" "1"
 else
   check "no terminal-only approval prompt" "0" "0"
@@ -44,6 +57,11 @@ if grep -Fq 'approved" != "YES"' "$(dirname "$0")/../bin/termux-mcp"; then
   check "Tier 2 fails closed without explicit yes" "1" "1"
 else
   check "Tier 2 fails closed without explicit yes" "1" "0"
+fi
+if grep -Fq 'nohup "$0" __listener' "$(dirname "$0")/../bin/termux-mcp"; then
+  check "listener starts in background" "1" "1"
+else
+  check "listener starts in background" "1" "0"
 fi
 if (( failures == 0 )); then printf 'All native policy checks passed.\n'; else printf '%s policy checks failed.\n' "$failures"; exit 1; fi
 
