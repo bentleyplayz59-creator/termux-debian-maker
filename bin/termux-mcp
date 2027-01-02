@@ -146,18 +146,29 @@ local_validate() {
   return 0
 }
 wait_for_approval() {
-  local answer
+  local answer challenge
   while true; do
+    if [[ ! -r /dev/tty || ! -w /dev/tty ]]; then
+      say_error "No controlling terminal is available. Approval remains pending; nothing was executed."
+      sleep 1
+      continue
+    fi
+    challenge="$(printf '%04X%04X' "$RANDOM" "$RANDOM")"
+    printf '\n[ON-DEVICE CONFIRMATION]\nTo approve, type exactly: Y %s\nTo deny, type: N\n> ' "$challenge" > /dev/tty || {
+      say_error "Could not display the approval prompt. Nothing was approved."
+      sleep 1
+      continue
+    }
     answer=
-    if ! IFS= read -r -p "Approve this exact command? [y/N] " answer </dev/tty; then
-      say_error "Approval input is unavailable; the request remains pending. Reconnect the terminal and answer explicitly."
+    if ! IFS= read -r answer </dev/tty; then
+      say_error "Could not read a response from the controlling terminal. Approval remains pending."
       sleep 1
       continue
     fi
     case "${answer,,}" in
-      y|yes) approval_decision="yes"; return 0 ;;
+      "y $challenge"|"yes $challenge") approval_decision="yes"; return 0 ;;
       n|no) approval_decision="no"; return 0 ;;
-      *) printf 'Please enter Y or N. The request remains pending.\\n' ;;
+      *) printf 'That response did not match this prompt. Nothing was approved; a new code will be shown.\n' > /dev/tty ;;
     esac
   done
 }
@@ -249,7 +260,7 @@ do_listener() {
   need_tools && ensure_config || return 1
   local token response kind command_id lock_token tier approved command_b64 count i item decoded alert_cmd alert_category alert_reason approval_cmd approval_answer approval_result approval_decision
   token="$(<"$TOKEN_FILE")"
-  printf '%s\n' "$" > "$PID_FILE"
+  printf '%s\n' "$$" > "$PID_FILE"
   trap 'rm -f "$PID_FILE"; exit 0' INT TERM
   printf 'Termux MCP listener active in the foreground.\n'
   while [[ ! -f "$STOP_FILE" ]]; do
@@ -268,7 +279,10 @@ do_listener() {
         command_id="$(decode64 "${lines[1]:-}")"
         approval_cmd="$(decode64 "${lines[2]:-}")"
         printf '\n[APPROVAL REQUIRED]\nCommand: %s\n' "$approval_cmd"
-        wait_for_approval
+        wait_for_approval || {
+          printf '[APPROVAL NOT RECORDED] No valid on-device response was received. Nothing was executed.\n\n'
+          continue
+        }
         approval_result="$(post_form /device/approval-shell "$token" --data-urlencode "command_id=$command_id" --data-urlencode "decision=$approval_decision" 2>/dev/null || true)"
         case "$approval_result" in
           APPROVED*) printf '[APPROVED] Command queued for execution.\n\n' ;;

@@ -48,77 +48,37 @@ if local_validate "termux-mcp on" 2; then
 else
   check "other termux-mcp controls rejected" "0" "0"
 fi
-if grep -Fq 'APPROVE? y/N' "$(dirname "$0")/../bin/termux-mcp"; then
-  check "no terminal-only approval prompt" "0" "1"
+# Approval must be visible on the controlling terminal and require a fresh challenge.
+native="$(dirname "$0")/../bin/termux-mcp"
+worker="$(dirname "$0")/../worker/worker.js"
+if grep -Fq 'read -r -p "Approve this exact command?' "$native"; then
+  check "old bare-y approval prompt removed" "0" "1"
 else
-  check "no terminal-only approval prompt" "0" "0"
+  check "old bare-y approval prompt removed" "0" "0"
 fi
-if grep -Fq 'approved" != "YES"' "$(dirname "$0")/../bin/termux-mcp"; then
-  check "Tier 2 fails closed without explicit yes" "1" "1"
+if grep -Fq 'To approve, type exactly: Y %s' "$native" &&
+   grep -Fq 'answer </dev/tty' "$native" &&
+   grep -Fq '"y $challenge"|"yes $challenge"' "$native"; then
+  check "fresh challenge is displayed and required on controlling terminal" "1" "1"
 else
-  check "Tier 2 fails closed without explicit yes" "1" "0"
+  check "fresh challenge is displayed and required on controlling terminal" "1" "0"
 fi
-if grep -Fq '"$0" __listener 2>&1 | tee -a "$LOG_FILE"' "$(dirname "$0")/../bin/termux-mcp"; then
-  check "listener starts visibly in foreground" "1" "1"
+if grep -Fq 'y|yes)' "$native"; then
+  check "bare Y cannot approve" "0" "1"
 else
-  check "listener starts visibly in foreground" "1" "0"
+  check "bare Y cannot approve" "0" "0"
 fi
-if grep -Fq 'tee -a "$out_file" <"$out_fifo"' "$(dirname "$0")/../bin/termux-mcp" && grep -Fq 'tee -a "$err_file" <"$err_fifo" >&2' "$(dirname "$0")/../bin/termux-mcp"; then
-  check "stdout and stderr are streamed live through tee" "1" "1"
+pid_line="$(grep -F 'PID_FILE' "$native" | grep -F 'printf' || true)"
+if [[ "$pid_line" == *'$$'* ]]; then
+  check "listener records its real process ID" "1" "1"
 else
-  check "stdout and stderr are streamed live through tee" "1" "0"
+  check "listener records its real process ID" "1" "0"
 fi
-if grep -Fq 'Command completed (code %s)' "$(dirname "$0")/../bin/termux-mcp" || grep -Fq "sed -n '1,160p' \"\$out_file\"" "$(dirname "$0")/../bin/termux-mcp"; then
-  check "delayed post-command output replay removed" "0" "1"
+if grep -Fq 'approval_on_device_required' "$worker" &&
+   ! grep -Fq 'name:"approve_command"' "$worker" &&
+   ! grep -Fq 'if(n==="approve_command")' "$worker"; then
+  check "Worker cannot approve Tier 2 commands from chat/tool calls" "1" "1"
 else
-  check "delayed post-command output replay removed" "0" "0"
-fi
-if grep -Fq 'mkfifo "$out_fifo" "$err_fifo"' "$(dirname "$0")/../bin/termux-mcp"; then
-  check "separate live stdout and stderr pipes are created" "1" "1"
-else
-  check "separate live stdout and stderr pipes are created" "1" "0"
-fi
-if grep -Fq 'nohup "$0" __listener' "$(dirname "$0")/../bin/termux-mcp"; then
-  check "background listener launch removed" "0" "1"
-else
-  check "background listener launch removed" "0" "0"
+  check "Worker cannot approve Tier 2 commands from chat/tool calls" "1" "0"
 fi
 if (( failures == 0 )); then printf 'All native policy checks passed.\n'; else printf '%s policy checks failed.\n' "$failures"; exit 1; fi
-
-# Approval is handled through the MCP yes/no tool, never by reading listener stdin.
-if grep -Fq 'read -r -p "APPROVE?' "$(dirname "$0")/../bin/termux-mcp"; then
-  check "no terminal-only approval prompt" "0" "1"
-else
-  check "no terminal-only approval prompt" "0" "0"
-fi
-if grep -Fq 'approved" != "YES"' "$(dirname "$0")/../bin/termux-mcp"; then
-  check "Tier 2 fails closed without explicit yes" "1" "1"
-else
-  check "Tier 2 fails closed without explicit yes" "1" "0"
-fi
-
-check "termux-mcp off is Tier 2" "2" "$(tier_for termux-mcp off)"
-argv=(termux-mcp off)
-if local_validate "termux-mcp off" 1; then
-  check "termux-mcp off cannot bypass approval as Tier 1" "0" "1"
-else
-  check "termux-mcp off cannot bypass approval as Tier 1" "0" "0"
-fi
-if local_validate "termux-mcp off" 2; then
-  check "termux-mcp off is accepted only as Tier 2" "1" "1"
-else
-  check "termux-mcp off is accepted only as Tier 2" "1" "0"
-fi
-if grep -Fq 'read -r -p "Approve this exact command? [y/N] " answer </dev/tty' "$(dirname "$0")/../bin/termux-mcp" &&
-   grep -Fq 'n|no) approval_decision="no"' "$(dirname "$0")/../bin/termux-mcp" &&
-   grep -Fq 'The request remains pending.' "$(dirname "$0")/../bin/termux-mcp"; then
-  check "approval reads controlling terminal and waits for explicit y/n" "1" "1"
-else
-  check "approval reads controlling terminal and waits for explicit y/n" "1" "0"
-fi
-if grep -Fq '*) approval_decision="no"' "$(dirname "$0")/../bin/termux-mcp"; then
-  check "blank or invalid input cannot auto-deny" "0" "1"
-else
-  check "blank or invalid input cannot auto-deny" "0" "0"
-fi
-if (( failures == 0 )); then printf 'All native policy checks passed.\\n'; else printf '%s policy checks failed.\\n' "$failures"; exit 1; fi

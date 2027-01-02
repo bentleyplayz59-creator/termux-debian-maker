@@ -1,5 +1,5 @@
 """Guarded Termux MCP companion. Agent commands never pass through a shell."""
-import getpass, json, os, re, shlex, subprocess, sys, time, urllib.request, urllib.error
+import getpass, json, os, re, secrets, shlex, subprocess, sys, time, urllib.request, urllib.error
 from pathlib import Path
 
 BASE = "https://termux-mcp-bridge.bentleyplayz37.workers.dev"
@@ -132,6 +132,32 @@ def clear_terminal():
     sys.stdout.flush()
 
 
+def confirm_on_device(command, input_fn=None, output=None):
+    """Require a fresh, visible one-time code before approving a Tier 2 command."""
+    if input_fn is None:
+        input_fn = input
+    if output is None:
+        output = sys.stdout
+    while True:
+        challenge = secrets.token_hex(4).upper()
+        print("\n[ON-DEVICE CONFIRMATION]", file=output, flush=True)
+        print("Exact command: " + str(command), file=output, flush=True)
+        print("To approve, type exactly: Y " + challenge, file=output, flush=True)
+        print("To deny, type: N", file=output, flush=True)
+        print("> ", end="", file=output, flush=True)
+        try:
+            answer = input_fn().strip().lower()
+        except EOFError:
+            print("\nTerminal input unavailable. Approval remains pending; nothing was executed.", file=output, flush=True)
+            time.sleep(1)
+            continue
+        if answer in ("y " + challenge.lower(), "yes " + challenge.lower()):
+            return True
+        if answer in ("n", "no"):
+            return False
+        print("That response did not match this prompt. Nothing was approved; a new code will be shown.", file=output, flush=True)
+
+
 def agent_on():
     cfg=config(); token=cfg["device_token"]; stop_file=CFGDIR/"stop"; git_enabled=cfg.get("git_restriction", True); stop_file.unlink(missing_ok=True)
     clear_terminal()
@@ -162,8 +188,8 @@ def agent_on():
                 send_result(cfg,r,{"stdout":"","stderr":str(e),"exit_code":126}); print("Rejected:",e); continue
             if tier==2:
                 print("\n\033[1;33m[APPROVAL REQUIRED]\033[0m")
-                print("Exact command: "+cmd); print("Potential risk: "+risk(cmd))
-                if input("APPROVE? y/N: ").strip().lower()!="y":
+                print("Potential risk: "+risk(cmd))
+                if not confirm_on_device(cmd):
                     send_result(cfg,r,{"stdout":"","stderr":"Denied on device; not executed.","exit_code":125})
                     print("Denied. Not executed.\n"); continue
             out=execute(argv,tier); send_result(cfg,r,out)

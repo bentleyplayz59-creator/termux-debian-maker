@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
-from termux_mcp.client import GuardError, parse, clear_terminal
+from termux_mcp.client import GuardError, parse, clear_terminal, confirm_on_device
 from termux_mcp.packaging import PackageError, init_package, build_package
 
 class PolicyTests(unittest.TestCase):
@@ -40,6 +40,19 @@ class PolicyTests(unittest.TestCase):
     def test_git_push_redirects_to_git_upload(self):
         with self.assertRaisesRegex(GuardError, "git-upload"):
             parse("git push origin main", ["git", "push", "origin", "main"], 2)
+
+    def test_tier_two_confirmation_requires_fresh_code(self):
+        answers = iter(["Y", "Y 12AB34CD"])
+        output = io.StringIO()
+        with patch("termux_mcp.client.secrets.token_hex", return_value="12ab34cd"):
+            self.assertTrue(confirm_on_device("pkg install pillow", input_fn=lambda: next(answers), output=output))
+        self.assertIn("Y 12AB34CD", output.getvalue())
+        self.assertIn("Nothing was approved", output.getvalue())
+
+    def test_tier_two_confirmation_denial(self):
+        output = io.StringIO()
+        with patch("termux_mcp.client.secrets.token_hex", return_value="a1b2c3d4"):
+            self.assertFalse(confirm_on_device("termux-mcp off", input_fn=lambda: "N", output=output))
 
     def test_deb_package_build(self):
         with tempfile.TemporaryDirectory() as tmp:
