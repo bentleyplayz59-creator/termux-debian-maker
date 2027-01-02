@@ -190,7 +190,7 @@ do_off() {
 }
 do_on() {
   need_tools && ensure_config || return 1
-  local token response kind command_id lock_token tier command_b64 count i item decoded alert_cmd alert_category alert_reason
+  local token response kind command_id lock_token tier approved command_b64 count i item decoded alert_cmd alert_category alert_reason
   token="$(<"$TOKEN_FILE")"
   rm -f "$STOP_FILE"
   clear_terminal
@@ -214,14 +214,15 @@ do_on() {
         command_id="$(decode64 "${lines[1]:-}")"
         lock_token="$(decode64 "${lines[2]:-}")"
         tier="${lines[3]:-0}"
-        command_b64="${lines[4]:-}"
-        count="${lines[5]:-0}"
+        approved="${lines[4]:-NO}"
+        command_b64="${lines[5]:-}"
+        count="${lines[6]:-0}"
         [[ "$count" =~ ^[0-9]{1,2}$ ]] || { say_error "Invalid argv count."; sleep 1; continue; }
         local command_text
         command_text="$(decode64 "$command_b64")"
         argv=()
         for ((i=0; i<count; i++)); do
-          item="$(decode64 "${lines[$((6+i))]:-}")"
+          item="$(decode64 "${lines[$((7+i))]:-}")"
           argv+=("$item")
         done
         if ! local_validate "$command_text" "$tier"; then
@@ -231,18 +232,13 @@ do_on() {
           post_form /device/result-shell "$token" --data-urlencode "command_id=$command_id" --data-urlencode "lock_token=$lock_token" --data-urlencode "stdout_b64=" --data-urlencode "stderr_b64=$err64" --data-urlencode "exit_code=126" >/dev/null 2>&1 || true
           continue
         fi
-        if [[ "$tier" == "2" ]]; then
-          printf '\n\033[1;33m[APPROVAL REQUIRED]\033[0m\nExact command: %s\nPotential risk: This operation may modify files, install software, transfer data or change device state.\n' "$command_text"
-          local answer
-          read -r -p "APPROVE? y/N: " answer
-          if [[ "$answer" != "y" && "$answer" != "Y" ]]; then
-            local denied="Denied on device; not executed."
-            local denied64
-            denied64="$(printf '%s' "$denied" | base64 | tr -d '\n')"
-            post_form /device/result-shell "$token" --data-urlencode "command_id=$command_id" --data-urlencode "lock_token=$lock_token" --data-urlencode "stdout_b64=" --data-urlencode "stderr_b64=$denied64" --data-urlencode "exit_code=125" >/dev/null 2>&1 || true
-            printf 'Denied. Not executed.\n\n'
-            continue
-          fi
+        if [[ "$tier" == "2" && "$approved" != "YES" ]]; then
+          local denied="Tier 2 command arrived without a recorded explicit yes decision; not executed."
+          local denied64
+          denied64="$(printf '%s' "$denied" | base64 | tr -d '\n')"
+          post_form /device/result-shell "$token" --data-urlencode "command_id=$command_id" --data-urlencode "lock_token=$lock_token" --data-urlencode "stdout_b64=" --data-urlencode "stderr_b64=$denied64" --data-urlencode "exit_code=125" >/dev/null 2>&1 || true
+          printf 'Safety check: no explicit approval. Command was not executed.\n\n'
+          continue
         fi
         local out_file err_file rc out64 err64
         out_file="$(mktemp)" || continue
