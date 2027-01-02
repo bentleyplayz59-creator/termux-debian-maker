@@ -35,3 +35,15 @@ check "unknown command" "0" "$(tier_for unknown-binary)"
 clear() { printf 'CLEAR'; }
 check "clear screen and scrollback" $'CLEAR\e[3J' "$(clear_terminal)"
 if (( failures == 0 )); then printf 'All native policy checks passed.\n'; else printf '%s policy checks failed.\n' "$failures"; fi
+
+# Approval is handled through the MCP yes/no tool, never by reading listener stdin.
+if grep -Fq 'read -r -p "APPROVE?' "$(dirname "$0")/../bin/termux-mcp"; then
+  check "no terminal-only approval prompt" "0" "1"
+else
+  check "no terminal-only approval prompt" "0" "0"
+fi
+if grep -Fq 'approved" != "YES"' "$(dirname "$0")/../bin/termux-mcp"; then
+  check "Tier 2 fails closed without explicit yes" "1" "1"
+else
+  check "Tier 2 fails closed without explicit yes" "1" "0"
+fi
