@@ -229,7 +229,7 @@ do_on() {
 }
 do_listener() {
   need_tools && ensure_config || return 1
-  local token response kind command_id lock_token tier approved command_b64 count i item decoded alert_cmd alert_category alert_reason
+  local token response kind command_id lock_token tier approved command_b64 count i item decoded alert_cmd alert_category alert_reason approval_cmd approval_answer approval_result approval_decision
   token="$(<"$TOKEN_FILE")"
   printf '%s\n' "$" > "$PID_FILE"
   trap 'rm -f "$PID_FILE"; exit 0' INT TERM
@@ -245,6 +245,22 @@ do_listener() {
         alert_category="$(decode64 "${lines[2]:-}")"
         alert_reason="$(decode64 "${lines[3]:-}")"
         printf '[BLOCKED â HIGH-RISK AGENT REQUEST]\nCommand: %s\nCategory: %s\nReason: %s\nNothing was executed.\n\n' "$alert_cmd" "$alert_category" "$alert_reason"
+        continue ;;
+      APPROVAL)
+        command_id="$(decode64 "${lines[1]:-}")"
+        approval_cmd="$(decode64 "${lines[2]:-}")"
+        printf '\n[APPROVAL REQUIRED]\nCommand: %s\n' "$approval_cmd"
+        read -r -p "Approve this exact command? [y/N] " approval_answer
+        case "${approval_answer,,}" in
+          y|yes) approval_decision="yes" ;;
+          *) approval_decision="no" ;;
+        esac
+        approval_result="$(post_form /device/approval-shell "$token" --data-urlencode "command_id=$command_id" --data-urlencode "decision=$approval_decision" 2>/dev/null || true)"
+        case "$approval_result" in
+          APPROVED*) printf '[APPROVED] Command queued for execution.\n\n' ;;
+          DENIED*) printf '[DENIED] Command was not executed.\n\n' ;;
+          *) printf '[APPROVAL NOT RECORDED] Command was not executed. Response: %s\n\n' "${approval_result:-no response}" ;;
+        esac
         continue ;;
       TASK)
         command_id="$(decode64 "${lines[1]:-}")"
