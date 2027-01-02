@@ -47,6 +47,12 @@ clear() { printf 'CLEAR'; }
 check "clear screen and scrollback" $'CLEAR\e[3J' "$(clear_terminal)"
 if grep -Fq 'clear_terminal || true' "$(dirname "$0")/../bin/termux-mcp" && grep -Fq 'Link Your Agent At:' "$(dirname "$0")/../bin/termux-mcp" && grep -Fq 'MCP_URL="${BASE}/mcp"' "$(dirname "$0")/../bin/termux-mcp"; then
   check "on clears terminal and displays the MCP URL" "1" "1"
+if grep -Fq "Listener is already running (PID %s)" "$(dirname "$0")/../bin/termux-mcp" &&
+   grep -Fq 'Link Your Agent At: %s\\n' "$(dirname "$0")/../bin/termux-mcp"; then
+  check "on displays MCP URL when listener is already running" "1" "1"
+else
+  check "on displays MCP URL when listener is already running" "1" "0"
+fi
 else
   check "on clears terminal and displays the MCP URL" "1" "0"
 fi
