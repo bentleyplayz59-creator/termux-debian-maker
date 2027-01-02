@@ -212,36 +212,28 @@ do_on() {
     local existing
     existing="$(<"$PID_FILE")"
     if [[ "$existing" =~ ^[0-9]+$ ]] && kill -0 "$existing" 2>/dev/null; then
-      printf 'Listener is already running in the background (PID %s).\n' "$existing"
-      printf 'Your Termux shell remains available. Stop it with: termux-mcp off\n'
+      printf 'Listener is already running (PID %s).\n' "$existing"
+      printf 'It owns this terminal session. Stop it from another Termux session with: termux-mcp off\n'
       return 0
     fi
     rm -f "$PID_FILE"
   fi
   rm -f "$STOP_FILE"
   : > "$LOG_FILE" || return 1
-  nohup "$0" __listener >>"$LOG_FILE" 2>&1 </dev/null &
-  local pid=$!
-  printf '%s\n' "$pid" > "$PID_FILE"
-  sleep 1
-  if kill -0 "$pid" 2>/dev/null; then
-    printf 'Termux MCP listener started in the background (PID %s).\n' "$pid"
-    printf 'You can keep using this Termux shell normally.\n'
-    printf 'Stop the listener with: termux-mcp off\n'
-    printf 'View recent activity with: termux-mcp logs\n'
-    return 0
-  fi
-  say_error "Listener did not start. Recent log output:"
-  tail -n 40 "$LOG_FILE" 2>/dev/null || true
-  rm -f "$PID_FILE"
-  return 1
+  printf 'Starting Termux MCP listener in the foreground.\n'
+  printf 'Approval requests and command results will appear here.\n'
+  printf 'Open another Termux session for normal shell commands.\n'
+  printf 'Stop the listener with: termux-mcp off\n\n'
+  set -o pipefail
+  "$0" __listener 2>&1 | tee -a "$LOG_FILE"
 }
 do_listener() {
   need_tools && ensure_config || return 1
   local token response kind command_id lock_token tier approved command_b64 count i item decoded alert_cmd alert_category alert_reason
   token="$(<"$TOKEN_FILE")"
+  printf '%s\n' "$" > "$PID_FILE"
   trap 'rm -f "$PID_FILE"; exit 0' INT TERM
-  printf 'Background listener active.\n'
+  printf 'Termux MCP listener active in the foreground.\n'
   while [[ ! -f "$STOP_FILE" ]]; do
     response="$(post_form /device/next-shell "$token" 2>/dev/null)" || { sleep 3; continue; }
     mapfile -t lines <<< "$response"
@@ -252,7 +244,7 @@ do_listener() {
         alert_cmd="$(decode64 "${lines[1]:-}")"
         alert_category="$(decode64 "${lines[2]:-}")"
         alert_reason="$(decode64 "${lines[3]:-}")"
-        printf '[BLOCKED — HIGH-RISK AGENT REQUEST]\nCommand: %s\nCategory: %s\nReason: %s\nNothing was executed.\n\n' "$alert_cmd" "$alert_category" "$alert_reason"
+        printf '[BLOCKED â HIGH-RISK AGENT REQUEST]\nCommand: %s\nCategory: %s\nReason: %s\nNothing was executed.\n\n' "$alert_cmd" "$alert_category" "$alert_reason"
         continue ;;
       TASK)
         command_id="$(decode64 "${lines[1]:-}")"
@@ -281,7 +273,7 @@ do_listener() {
           local denied64
           denied64="$(printf '%s' "$denied" | base64 | tr -d '\n')"
           post_form /device/result-shell "$token" --data-urlencode "command_id=$command_id" --data-urlencode "lock_token=$lock_token" --data-urlencode "stdout_b64=" --data-urlencode "stderr_b64=$denied64" --data-urlencode "exit_code=125" >/dev/null 2>&1 || true
-          printf 'Safety check: no explicit approval. Command was not executed.\n\n'
+          printf '[AWAITING EXPLICIT CHAT APPROVAL — FAIL CLOSED]\nCommand: %s\nNo YES decision was received by the device. Nothing was executed.\n\n' "$command_text"
           continue
         fi
         local out_file err_file rc out64 err64
