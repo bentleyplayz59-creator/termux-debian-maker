@@ -31,7 +31,7 @@ jobs:
           mkdir -p package/DEBIAN
           cat > package/DEBIAN/control <<'EOF'
           Package: termux-mcp
-          Version: 0.3.4
+          Version: 0.3.5
           Architecture: all
           Maintainer: Termux Debian Maker
           Description: Native Bash Termux MCP companion
