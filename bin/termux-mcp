@@ -51,7 +51,7 @@ tier_for() {
           printf '2\n'; return 0 ;;
       esac ;;
     termux-mcp)
-      [[ "$sub" == "off" && "${#argv[@]}" -eq 2 ]] && { printf '2\n'; return 0; } ;;
+      [[ "$sub" == "off" ]] && { printf '2\n'; return 0; } ;;
     pkg)
       case "$sub" in list-installed|list-all|search|show) printf '1\n'; return 0;; install|upgrade|update|uninstall) printf '2\n'; return 0;; esac ;;
     apt)
