@@ -6,7 +6,7 @@ BASE = "https://termux-mcp-bridge.bentleyplayz37.workers.dev"
 CFGDIR = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home()/".config"))) / "termux-mcp-bridge"
 CFG = CFGDIR / "config.json"
 T1 = set("""pwd ls tree realpath dirname basename stat file du df head tail wc nl grep egrep fgrep rg fd ack strings xxd hexdump od diff cmp comm md5sum sha1sum sha256sum sha512sum echo printf sort uniq cut paste join tr fold fmt column rev tac jq yq xmllint whoami id groups uname hostname uptime date cal free vmstat iostat ps pgrep pidof lsof printenv env which whereis type command getprop ip ifconfig netstat ss ping traceroute dig nslookup host whois""".split())
-T2 = set("""mkdir touch cp mv rm rmdir ln chmod chown tee truncate tar zip unzip gzip gunzip bzip2 bunzip2 xz unxz 7z sed awk gawk patch dos2unix unix2dos curl wget ssh scp sftp rsync nc netcat socat kill pkill nohup screen tmux termux-wake-lock termux-wake-unlock termux-reload-settings termux-open-url termux-clipboard-get termux-clipboard-set termux-notification termux-toast node deno go rustc cargo make cmake gcc clang javac java npx yarn pnpm bun""".split())
+T2 = set("""mkdir touch cp mv rm rmdir ln chmod chown tee truncate tar zip unzip gzip gunzip bzip2 bunzip2 xz unxz 7z sed awk gawk patch dos2unix unix2dos curl wget ssh scp sftp rsync nc netcat socat kill pkill nohup screen tmux termux-wake-lock termux-wake-unlock termux-reload-settings termux-open-url termux-clipboard-get termux-clipboard-set termux-notification termux-toast python python3 node deno go rustc cargo make cmake gcc clang javac java npx yarn pnpm bun""".split())
 G1=set("status log diff show branch tag remote rev-parse blame shortlog reflog".split())
 G2=set("init clone add commit push pull fetch merge rebase checkout switch restore reset stash clean".split())
 SUB={"pkg":({"list-installed","list-all","search","show"},{"install","upgrade","update","uninstall"}),"apt":({"list"},{"install","update","upgrade"}),"apt-cache":({"search","show"},set()),"dpkg":({"-l"},set()),"npm":({"list"},{"install","run","test","build"}),"pip":({"list"},set()),"cargo":({"tree"},set())}
@@ -112,6 +112,7 @@ def risk(command):
     if name in {"mv","cp","chmod","chown","ln","tee","patch","sed","awk","gawk"}: return "May modify files, content, links or permissions."
     if name in {"pkg","apt","npm","pip","cargo","npx","yarn","pnpm","bun"}: return "May install, remove, update or run build code."
     if name in {"curl","wget","ssh","scp","sftp","rsync","nc","netcat","socat"}: return "May contact remote systems or transfer data."
+    if name in {"python","python3"}: return "Runs a Python script or module and may modify files or contact services; review the exact script and arguments."
     if name.startswith("termux-"): return "May invoke a Termux or Android-facing integration."
     return "Tier 2 operation can change device state; review its arguments."
 

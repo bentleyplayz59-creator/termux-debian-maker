@@ -8,6 +8,14 @@ check() {
 }
 check "pwd tier" "1" "$(tier_for pwd)"
 check "rm tier" "2" "$(tier_for rm)"
+check "python tier" "2" "$(tier_for python)"
+check "python3 tier" "2" "$(tier_for python3)"
+argv=(python "$HOME/tiktok_cover.py")
+if local_validate "python ~/tiktok_cover.py" 2; then
+  check "python script requires Tier 2 approval" "1" "1"
+else
+  check "python script requires Tier 2 approval" "1" "0"
+fi
 touch "$HOME/termux-mcp-policy-a.tmp" "$HOME/termux-mcp-policy-b.tmp"
 argv=(rm -- termux-mcp-policy-a.tmp termux-mcp-policy-b.tmp)
 if local_validate "rm -- termux-mcp-policy-a.tmp termux-mcp-policy-b.tmp" 2; then

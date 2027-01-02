@@ -56,6 +56,7 @@ Pairing the phone is not the same as authorizing an MCP client. Complete MCP OAu
 - The Worker sends structured, base64-framed commands to the native Bash companion.
 - The companion reconstructs an argv array and executes it as `"\${argv[@]}"`. It never uses `eval`, `bash -c`, `sh -c`, or command-string expansion.
 - Tier 1 is automatically accepted only after local allowlist checks.
+- Python script execution (`python` and `python3`) is Tier 2 and always requires fresh on-device approval. For example, `python ~/tiktok_cover.py` cannot run automatically.
 - Tier 2 commands are sent to the foreground listener as approval requests. The listener displays the exact command and a fresh one-time confirmation code directly on the controlling terminal (`/dev/tty`). To approve, the user must type the exact `Y CODE` shown in that prompt; `N` denies. A bare `Y`, stale keystroke, blank input, invalid answer, chat message, or tool argument cannot approve. Invalid answers keep the request pending. The device companion independently refuses any Tier 2 task without an explicit `YES` approval marker, and the Worker exposes no chat-based approval tool.
 - Hard-blocked commands, including `cat`, shell interpreters, and destructive system utilities, are never executed.
 - Git publishing and repository creation are rejected with guidance to use `git-upload`.

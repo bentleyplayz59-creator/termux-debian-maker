@@ -33,6 +33,16 @@ class PolicyTests(unittest.TestCase):
     def test_tier_two_accepted(self):
         self.assertEqual(parse("rm note.txt", ["rm", "note.txt"], 2), ["rm", "note.txt"])
 
+    def test_python_script_is_tier_two(self):
+        self.assertEqual(parse("python ~/tiktok_cover.py", ["python", "~/tiktok_cover.py"], 2), ["python", "~/tiktok_cover.py"])
+
+    def test_python3_script_is_tier_two(self):
+        self.assertEqual(parse("python3 ~/tiktok_cover.py", ["python3", "~/tiktok_cover.py"], 2), ["python3", "~/tiktok_cover.py"])
+
+    def test_python_script_cannot_run_at_tier_one(self):
+        with self.assertRaises(GuardError):
+            parse("python ~/tiktok_cover.py", ["python", "~/tiktok_cover.py"], 1)
+
     def test_ping_is_bounded(self):
         with self.assertRaises(GuardError):
             parse("ping example.com", ["ping", "example.com"], 1)
