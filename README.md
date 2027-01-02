@@ -6,7 +6,7 @@ A native Termux toolchain and guarded MCP device companion. The packaged compani
 
 - Termux Bash
 - `curl` for HTTPS requests
-- `base64` and `tr` from Termux core utilities
+- `base64`, `tr`, `tee`, and `mkfifo` from Termux core utilities
 - `dpkg-deb` only when using the optional package builder
 
 The companion checks for required commands and reports what's missing. It does not install or update anything.
@@ -63,7 +63,8 @@ Pairing the phone is not the same as authorizing an MCP client. Complete MCP OAu
 - Commands are run one at a time through the Worker's shared FIFO queue.
 - `termux-mcp on` runs the listener in the foreground and keeps approval requests, blocked requests, and command results visible in the active Termux terminal. Open another Termux session for normal shell commands.
 - `termux-mcp off` is the only `termux-mcp` command the agent may request. It is Tier 2 and requires an explicit yes in chat; after approval, it stops the listener. Other `termux-mcp` subcommands remain unavailable to agents.
-- Listener output is shown live in the foreground and also written to `~/.config/termux-mcp-bridge/listener.log`; use `termux-mcp logs` from another session to inspect it.
+- Command stdout and stderr are streamed into the foreground terminal as they are produced using Termux core utilities (`mkfifo` and `tee`), while the same output is saved for the final command result. The listener does not wait for a command to finish before showing its output.
+- Listener activity is also written to `~/.config/termux-mcp-bridge/listener.log`; use `termux-mcp logs` from another session to inspect it.
 
 The `delete_files` MCP tool accepts a comma-separated list of 1â20 simple filenames and queues one `rm -- file1 file2` operation, so the entire batch waits for an explicit yes/no decision through `approve_command`; no response means nothing is deleted. The companion independently restricts deletion to existing regular, non-symlink files directly inside `$HOME`; directories, path components, traversal, and protected Termux configuration paths are rejected. Recursive deletion remains hard-blocked.\n\nThe listener intentionally takes over its terminal in the foreground so requests and results remain visible. Open another Termux session for other commands. Use `termux-mcp off` from that other session to stop it, `termux-mcp status` to check pairing, and `termux-mcp logs` to inspect recent activity.
 

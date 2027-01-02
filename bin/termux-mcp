@@ -15,9 +15,11 @@ need_tools() {
   command -v curl >/dev/null 2>&1 || missing+=("curl")
   command -v base64 >/dev/null 2>&1 || missing+=("base64")
   command -v tr >/dev/null 2>&1 || missing+=("tr")
+  command -v tee >/dev/null 2>&1 || missing+=("tee")
+  command -v mkfifo >/dev/null 2>&1 || missing+=("mkfifo")
   if (("${#missing[@]}")); then
     say_error "Required Termux utilities are unavailable: ${missing[*]}."
-    say_error "Nothing was installed. This companion needs curl for HTTPS and base64/tr for the text protocol."
+    say_error "Nothing was installed. This companion needs curl, base64, tr, tee, and mkfifo from Termux core utilities."
     return 1
   fi
   return 0
@@ -293,18 +295,33 @@ do_listener() {
           printf '[AWAITING EXPLICIT CHAT APPROVAL — FAIL CLOSED]\nCommand: %s\nNo YES decision was received by the device. Nothing was executed.\n\n' "$command_text"
           continue
         fi
-        local out_file err_file rc out64 err64
-        out_file="$(mktemp)" || continue
-        err_file="$(mktemp)" || { rm -f "$out_file"; continue; }
-        ( "${argv[@]}" ) >"$out_file" 2>"$err_file"
+        local out_dir out_file err_file out_fifo err_fifo out_tee_pid err_tee_pid rc out64 err64
+        out_dir="$(mktemp -d)" || continue
+        out_file="$out_dir/stdout.log"
+        err_file="$out_dir/stderr.log"
+        out_fifo="$out_dir/stdout.fifo"
+        err_fifo="$out_dir/stderr.fifo"
+        if ! mkfifo "$out_fifo" "$err_fifo"; then
+          say_error "Could not create output streams; command was not started."
+          rm -f "$out_fifo" "$err_fifo" "$out_file" "$err_file"
+          rmdir "$out_dir" 2>/dev/null || true
+          continue
+        fi
+        printf '\n[RUNNING — LIVE OUTPUT] %s\n' "$command_text"
+        tee -a "$out_file" <"$out_fifo" &
+        out_tee_pid=$!
+        tee -a "$err_file" <"$err_fifo" >&2 &
+        err_tee_pid=$!
+        "${argv[@]}" >"$out_fifo" 2>"$err_fifo"
         rc=$?
+        wait "$out_tee_pid" || true
+        wait "$err_tee_pid" || true
         out64="$(encode64_file "$out_file")"
         err64="$(encode64_file "$err_file")"
         post_form /device/result-shell "$token" --data-urlencode "command_id=$command_id" --data-urlencode "lock_token=$lock_token" --data-urlencode "stdout_b64=$out64" --data-urlencode "stderr_b64=$err64" --data-urlencode "exit_code=$rc" >/dev/null 2>&1 || say_error "Could not send command result."
-        printf 'Command completed (code %s): %s\n' "$rc" "$command_text"
-        if [[ -s "$out_file" ]]; then printf '%s\n' '--- stdout ---'; sed -n '1,160p' "$out_file"; fi
-        if [[ -s "$err_file" ]]; then printf '%s\n' '--- stderr ---' >&2; sed -n '1,120p' "$err_file" >&2; fi
-        rm -f "$out_file" "$err_file"
+        printf '\n[COMMAND FINISHED — EXIT %s] %s\n\n' "$rc" "$command_text"
+        rm -f "$out_fifo" "$err_fifo" "$out_file" "$err_file"
+        rmdir "$out_dir" 2>/dev/null || true
         ;;
       *) say_error "Unrecognized bridge response."; sleep 1 ;;
     esac

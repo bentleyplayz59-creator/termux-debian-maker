@@ -63,6 +63,21 @@ if grep -Fq '"$0" __listener 2>&1 | tee -a "$LOG_FILE"' "$(dirname "$0")/../bin/
 else
   check "listener starts visibly in foreground" "1" "0"
 fi
+if grep -Fq 'tee -a "$out_file" <"$out_fifo"' "$(dirname "$0")/../bin/termux-mcp" && grep -Fq 'tee -a "$err_file" <"$err_fifo" >&2' "$(dirname "$0")/../bin/termux-mcp"; then
+  check "stdout and stderr are streamed live through tee" "1" "1"
+else
+  check "stdout and stderr are streamed live through tee" "1" "0"
+fi
+if grep -Fq 'Command completed (code %s)' "$(dirname "$0")/../bin/termux-mcp" || grep -Fq "sed -n '1,160p' \"\$out_file\"" "$(dirname "$0")/../bin/termux-mcp"; then
+  check "delayed post-command output replay removed" "0" "1"
+else
+  check "delayed post-command output replay removed" "0" "0"
+fi
+if grep -Fq 'mkfifo "$out_fifo" "$err_fifo"' "$(dirname "$0")/../bin/termux-mcp"; then
+  check "separate live stdout and stderr pipes are created" "1" "1"
+else
+  check "separate live stdout and stderr pipes are created" "1" "0"
+fi
 if grep -Fq 'nohup "$0" __listener' "$(dirname "$0")/../bin/termux-mcp"; then
   check "background listener launch removed" "0" "1"
 else
