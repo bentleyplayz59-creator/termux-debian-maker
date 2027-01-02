@@ -160,7 +160,27 @@ wait_for_approval() {
   fi
   while true; do
     status="$(post_form /device/approval-status-shell "$token" --data-urlencode "command_id=$request_id" 2>/dev/null || true)"
-    case "${status%%
+    mapfile -t status_lines <<< "$status"
+    case "${status_lines[0]:-}" in
+      APPROVED) approval_decision="external-yes"; return 0 ;;
+      DENIED) approval_decision="external-no"; return 0 ;;
+      PENDING) ;;
+      *) say_error "Could not check approval status. Request remains pending."; sleep 1; continue ;;
+    esac
+    if [[ -r /dev/tty && -w /dev/tty ]]; then
+      answer=
+      if IFS= read -r -t 1 answer </dev/tty; then
+        case "${answer,,}" in
+          y|yes) approval_decision="yes"; return 0 ;;
+          n|no) approval_decision="no"; return 0 ;;
+          *) printf 'Enter Y to approve or N to deny.\n> ' > /dev/tty ;;
+        esac
+      fi
+    else
+      sleep 1
+    fi
+  done
+}
 post_form() {
   local path="$1" token="$2"; shift 2
   curl --silent --show-error --fail --max-time 20 -H "Authorization: Bearer $token" -X POST "$BASE$path" "$@"
@@ -406,7 +426,8 @@ main() {
     logs) do_logs ;;
     off) do_off ;;
     status) do_status ;;
-    unpair) do_unpair ;;\n    authorize) do_authorize "${2:-}" ;;
+    unpair) do_unpair ;;
+    authorize) do_authorize "${2:-}" ;;\n    authorize) do_authorize "${2:-}" ;;
     toggle) [[ "${2:-}" == "git" ]] && do_toggle_git || { say_error "Usage: termux-mcp toggle git"; return 2; } ;;
     package)
       case "${2:-}" in init) package_init "${3:-}";; build) package_build "${3:-}";; *) say_error "Usage: termux-mcp package init NAME | termux-mcp package build DIRECTORY"; return 2;; esac ;;
@@ -652,7 +673,7 @@ main() {
     toggle) [[ "${2:-}" == "git" ]] && do_toggle_git || { say_error "Usage: termux-mcp toggle git"; return 2; } ;;
     package)
       case "${2:-}" in init) package_init "${3:-}";; build) package_build "${3:-}";; *) say_error "Usage: termux-mcp package init NAME | termux-mcp package build DIRECTORY"; return 2;; esac ;;
-    *) printf 'Usage: termux-mcp {setup|on|off|logs|status|unpair|toggle git|package init NAME|package build DIRECTORY}\n' ;;
+    *) printf 'Usage: termux-mcp {setup|on|off|logs|status|unpair|authorize REQUEST_ID|toggle git|package init NAME|package build DIRECTORY}\n' ;;
   esac
 }
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi
