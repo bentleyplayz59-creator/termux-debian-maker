@@ -96,3 +96,29 @@ if grep -Fq 'approved" != "YES"' "$(dirname "$0")/../bin/termux-mcp"; then
 else
   check "Tier 2 fails closed without explicit yes" "1" "0"
 fi
+
+check "termux-mcp off is Tier 2" "2" "$(tier_for termux-mcp off)"
+argv=(termux-mcp off)
+if local_validate "termux-mcp off" 1; then
+  check "termux-mcp off cannot bypass approval as Tier 1" "0" "1"
+else
+  check "termux-mcp off cannot bypass approval as Tier 1" "0" "0"
+fi
+if local_validate "termux-mcp off" 2; then
+  check "termux-mcp off is accepted only as Tier 2" "1" "1"
+else
+  check "termux-mcp off is accepted only as Tier 2" "1" "0"
+fi
+if grep -Fq 'read -r -p "Approve this exact command? [y/N] " answer </dev/tty' "$(dirname "$0")/../bin/termux-mcp" &&
+   grep -Fq 'n|no) approval_decision="no"' "$(dirname "$0")/../bin/termux-mcp" &&
+   grep -Fq 'The request remains pending.' "$(dirname "$0")/../bin/termux-mcp"; then
+  check "approval reads controlling terminal and waits for explicit y/n" "1" "1"
+else
+  check "approval reads controlling terminal and waits for explicit y/n" "1" "0"
+fi
+if grep -Fq '*) approval_decision="no"' "$(dirname "$0")/../bin/termux-mcp"; then
+  check "blank or invalid input cannot auto-deny" "0" "1"
+else
+  check "blank or invalid input cannot auto-deny" "0" "0"
+fi
+if (( failures == 0 )); then printf 'All native policy checks passed.\\n'; else printf '%s policy checks failed.\\n' "$failures"; exit 1; fi

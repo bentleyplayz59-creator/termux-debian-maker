@@ -56,13 +56,13 @@ Pairing the phone is not the same as authorizing an MCP client. Complete MCP OAu
 - The Worker sends structured, base64-framed commands to the native Bash companion.
 - The companion reconstructs an argv array and executes it as `"\${argv[@]}"`. It never uses `eval`, `bash -c`, `sh -c`, or command-string expansion.
 - Tier 1 is automatically accepted only after local allowlist checks.
-- Tier 2 commands are sent to the foreground listener as approval requests. The listener displays the exact command and waits for `y` or `n`; only `y` queues the command, while `n` denies it. No response means nothing executes. An atomic one-time decision prevents duplicate approvals, and the device companion independently refuses any Tier 2 task without an explicit `YES` approval marker.
+- Tier 2 commands are sent to the foreground listener as approval requests. The listener reads approval input directly from the controlling terminal (`/dev/tty`) and waits indefinitely for an explicit `y`/`yes` or `n`/`no`. Blank input and invalid answers keep the request pending; silence is never treated as denial or approval. An atomic one-time decision prevents duplicate approvals, and the device companion independently refuses any Tier 2 task without an explicit `YES` approval marker.
 - Hard-blocked commands, including `cat`, shell interpreters, and destructive system utilities, are never executed.
 - Git publishing and repository creation are rejected with guidance to use `git-upload`.
 - High-risk alerts from the Worker appear in red with the attempted command and reason.
 - Commands are run one at a time through the Worker's shared FIFO queue.
 - `termux-mcp on` runs the listener in the foreground and keeps approval requests, blocked requests, and command results visible in the active Termux terminal. Open another Termux session for normal shell commands.
-- `termux-mcp off` is the only `termux-mcp` command the agent may request. It is Tier 2 and requires an explicit yes in chat; after approval, it stops the listener. Other `termux-mcp` subcommands remain unavailable to agents.
+- `termux-mcp off` is the only `termux-mcp` command the agent may request. It is Tier 2 and requires an explicit on-device yes in the foreground Termux terminal; without that approval it cannot stop the listener. Other `termux-mcp` subcommands remain unavailable to agents.
 - Command stdout and stderr are streamed into the foreground terminal as they are produced using Termux core utilities (`mkfifo` and `tee`), while the same output is saved for the final command result. The listener does not wait for a command to finish before showing its output.
 - Listener activity is also written to `~/.config/termux-mcp-bridge/listener.log`; use `termux-mcp logs` from another session to inspect it.
 

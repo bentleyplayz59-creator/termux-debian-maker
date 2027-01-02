@@ -145,6 +145,22 @@ local_validate() {
   [[ "$expected" == "$tier" ]] || { say_error "Command is not allowed at the supplied safety tier."; return 1; }
   return 0
 }
+wait_for_approval() {
+  local answer
+  while true; do
+    answer=
+    if ! IFS= read -r -p "Approve this exact command? [y/N] " answer </dev/tty; then
+      say_error "Approval input is unavailable; the request remains pending. Reconnect the terminal and answer explicitly."
+      sleep 1
+      continue
+    fi
+    case "${answer,,}" in
+      y|yes) approval_decision="yes"; return 0 ;;
+      n|no) approval_decision="no"; return 0 ;;
+      *) printf 'Please enter Y or N. The request remains pending.\\n' ;;
+    esac
+  done
+}
 post_form() {
   local path="$1" token="$2"; shift 2
   curl --silent --show-error --fail --max-time 20 -H "Authorization: Bearer $token" -X POST "$BASE$path" "$@"
@@ -200,7 +216,7 @@ do_off() {
     local pid
     pid="$(<"$PID_FILE")"
     if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
-      printf 'Stop requested; background listener will exit after its current poll/task.\n'
+      printf 'Stop requested; foreground listener will exit after its current poll/task.\n'
       return 0
     fi
     rm -f "$PID_FILE"
@@ -252,12 +268,7 @@ do_listener() {
         command_id="$(decode64 "${lines[1]:-}")"
         approval_cmd="$(decode64 "${lines[2]:-}")"
         printf '\n[APPROVAL REQUIRED]\nCommand: %s\n' "$approval_cmd"
-        read -r -p "Approve this exact command? [y/N] " approval_answer
-        approval_answer="$(printf '%s' "$approval_answer" | tr -d '[:space:]')"
-        case "${approval_answer,,}" in
-          y|yes) approval_decision="yes" ;;
-          *) approval_decision="no" ;;
-        esac
+        wait_for_approval
         approval_result="$(post_form /device/approval-shell "$token" --data-urlencode "command_id=$command_id" --data-urlencode "decision=$approval_decision" 2>/dev/null || true)"
         case "$approval_result" in
           APPROVED*) printf '[APPROVED] Command queued for execution.\n\n' ;;
