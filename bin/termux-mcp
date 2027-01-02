@@ -1,6 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # Native Bash companion. Agent-provided command text is never evaluated by a shell.
 BASE="https://termux-mcp-bridge.bentleyplayz37.workers.dev"
+MCP_URL="${BASE}/mcp"
 CFGDIR="${HOME}/.config/termux-mcp-bridge"
 TOKEN_FILE="$CFGDIR/device-token"
 GIT_FILE="$CFGDIR/git-restriction"
@@ -269,6 +270,7 @@ do_off() {
   printf 'Stop signal saved; no active listener process was found.\n'
 }
 do_on() {
+  clear_terminal || true
   need_tools && ensure_config || return 1
   mkdir -p "$CFGDIR" || return 1
   if [[ -s "$PID_FILE" ]]; then
@@ -284,6 +286,7 @@ do_on() {
   rm -f "$STOP_FILE"
   : > "$LOG_FILE" || return 1
   printf 'Starting Termux MCP listener in the foreground.\n'
+  printf 'Link Your Agent At: %s\n' "$MCP_URL"
   printf 'Approval requests and command results will appear here.\n'
   printf 'Open another Termux session for normal shell commands.\n'
   printf 'Stop the listener with: termux-mcp off\n\n'

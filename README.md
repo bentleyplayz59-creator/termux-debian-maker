@@ -25,7 +25,7 @@ The package payload uses Termux's Android prefix path (`data/data/com.termux/fil
 
 ```text
 termux-mcp setup       Pair the phone; securely prompts for the Cloudflare pairing password
-termux-mcp on          Start the visible foreground listener; use another session for shell commands
+termux-mcp on          Clear the terminal, show the live MCP URL, and start the foreground listener
 termux-mcp off         Ask the listener to stop
 termux-mcp logs        Show the last 80 lines of listener activity
 termux-mcp status      Check the saved device token against Cloudflare
@@ -47,7 +47,7 @@ The Worker supports dynamic client registration, OAuth authorization code with P
 - <https://termux-mcp-bridge.bentleyplayz37.workers.dev/.well-known/oauth-protected-resource>
 - <https://termux-mcp-bridge.bentleyplayz37.workers.dev/.well-known/oauth-protected-resource/mcp>
 
-The MCP endpoint is <https://termux-mcp-bridge.bentleyplayz37.workers.dev/mcp>. It supports JSON-RPC POST and authenticated GET/SSE. See [OAuth compatibility details](docs/OAUTH-COMPATIBILITY.md).
+The MCP endpoint is <https://termux-mcp-bridge.bentleyplayz37.workers.dev/mcp>. It supports JSON-RPC POST and authenticated GET/SSE. Running `termux-mcp on` clears the terminal and prints this exact endpoint as “Link Your Agent At” before starting the listener. See [OAuth compatibility details](docs/OAUTH-COMPATIBILITY.md).
 
 Pairing the phone is not the same as authorizing an MCP client. Complete MCP OAuth in the MCP client, and complete device pairing with `termux-mcp setup`.
 
