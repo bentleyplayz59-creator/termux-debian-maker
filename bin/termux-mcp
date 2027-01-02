@@ -427,7 +427,7 @@ main() {
     off) do_off ;;
     status) do_status ;;
     unpair) do_unpair ;;
-    authorize) do_authorize "${2:-}" ;;\n    authorize) do_authorize "${2:-}" ;;
+    authorize) do_authorize "${2:-}" ;;
     toggle) [[ "${2:-}" == "git" ]] && do_toggle_git || { say_error "Usage: termux-mcp toggle git"; return 2; } ;;
     package)
       case "${2:-}" in init) package_init "${3:-}";; build) package_build "${3:-}";; *) say_error "Usage: termux-mcp package init NAME | termux-mcp package build DIRECTORY"; return 2;; esac ;;
