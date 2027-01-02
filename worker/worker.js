@@ -58,7 +58,7 @@ if(u.pathname==="/device/next-shell"&&req.method==="POST"){
  const id=await R(e,["LPOP","tmx:queue"]); if(!id){await R(e,["DEL","tmx:lock"]);return new Response("EMPTY\n")}
  const x=await record(e,id); if(!x||x.status!=="queued"){await R(e,["DEL","tmx:lock"]);return new Response("EMPTY\n")}
  x.lock_token=l;x.status="running";await P(e,"tmx:cmd:"+id,x,600);
- const args=Array.isArray(x.argv)?x.argv:[]; const lines=["TASK",enc(x.command_id),enc(l),String(x.tier||1),enc(x.command),String(args.length),String(x.approved===true?"YES":"NO"),...args.map(enc)];
+ const args=Array.isArray(x.argv)?x.argv:[]; const lines=["TASK",enc(x.command_id),enc(l),String(x.tier||1),enc(x.command),String(args.length),...args.map(enc),String(x.approved===true?"YES":"NO")];
  return new Response(lines.join("\n")+"\n",{headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
 }
 if(u.pathname==="/device/result-shell"&&req.method==="POST"){
