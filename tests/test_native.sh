@@ -45,7 +45,7 @@ check "cat hard block" "0" "$(is_blocked cat; printf '%s' "$?")"
 check "unknown command" "0" "$(tier_for unknown-binary)"
 clear() { printf 'CLEAR'; }
 check "clear screen and scrollback" $'CLEAR\e[3J' "$(clear_terminal)"
-if grep -Fq 'clear_terminal || true' "$native" && grep -Fq 'Link Your Agent At:' "$native" && grep -Fq 'MCP_URL="${BASE}/mcp"' "$native"; then
+if grep -Fq 'clear_terminal || true' "$(dirname "$0")/../bin/termux-mcp" && grep -Fq 'Link Your Agent At:' "$(dirname "$0")/../bin/termux-mcp" && grep -Fq 'MCP_URL="${BASE}/mcp"' "$(dirname "$0")/../bin/termux-mcp"; then
   check "on clears terminal and displays the MCP URL" "1" "1"
 else
   check "on clears terminal and displays the MCP URL" "1" "0"
