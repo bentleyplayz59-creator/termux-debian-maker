@@ -55,13 +55,13 @@ Pairing the phone is not the same as authorizing an MCP client. Complete MCP OAu
 - The Worker sends structured, base64-framed commands to the native Bash companion.
 - The companion reconstructs an argv array and executes it as `"\${argv[@]}"`. It never uses `eval`, `bash -c`, `sh -c`, or command-string expansion.
 - Tier 1 is automatically accepted only after local allowlist checks.
-- Tier 2 prints the exact command and asks `APPROVE? y/N`; anything except an explicit `y` denies it.
+- Tier 2 commands are held by the Worker and do not reach the device until the user explicitly answers `yes` or `no` in chat and `approve_command` records the decision. `yes` queues the exact command; `no` marks it denied. No response means nothing executes. The device companion independently refuses any Tier 2 task without the Worker's explicit `YES` approval marker.
 - Hard-blocked commands, including `cat`, shell interpreters, and destructive system utilities, are never executed.
 - Git publishing and repository creation are rejected with guidance to use `git-upload`.
 - High-risk alerts from the Worker appear in red with the attempted command and reason.
 - Commands are run one at a time through the Worker's shared FIFO queue.
 
-The `delete_files` MCP tool accepts a comma-separated list of 1–20 simple filenames and queues one `rm -- file1 file2` operation, so the entire batch receives one approval prompt. The companion independently restricts deletion to existing regular, non-symlink files directly inside `$HOME`; directories, path components, traversal, and protected Termux configuration paths are rejected. Recursive deletion remains hard-blocked.\n\nThe listener runs in the current Termux session. Android controls creation of separate Termux sessions; this program does not pretend to create a new tab. Ctrl+C stops the foreground listener.
+The `delete_files` MCP tool accepts a comma-separated list of 1–20 simple filenames and queues one `rm -- file1 file2` operation, so the entire batch waits for an explicit yes/no decision through `approve_command`; no response means nothing is deleted. The companion independently restricts deletion to existing regular, non-symlink files directly inside `$HOME`; directories, path components, traversal, and protected Termux configuration paths are rejected. Recursive deletion remains hard-blocked.\n\nThe listener runs in the current Termux session. Android controls creation of separate Termux sessions; this program does not pretend to create a new tab. Ctrl+C stops the foreground listener.
 
 ## Debian package builder
 
