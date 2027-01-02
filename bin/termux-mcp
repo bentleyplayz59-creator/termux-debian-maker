@@ -278,7 +278,7 @@ do_on() {
     existing="$(<"$PID_FILE")"
     if [[ "$existing" =~ ^[0-9]+$ ]] && kill -0 "$existing" 2>/dev/null; then
       printf 'Listener is already running (PID %s).\n' "$existing"
-      printf 'Link Your Agent At: %s\\n' "$MCP_URL"
+      printf 'Link Your Agent At: %s\n' "$MCP_URL"
       printf 'It owns this terminal session. Stop it from another Termux session with: termux-mcp off\n'
       return 0
     fi
