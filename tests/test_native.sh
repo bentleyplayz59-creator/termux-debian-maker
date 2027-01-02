@@ -10,6 +10,9 @@ check "pwd tier" "1" "$(tier_for pwd)"
 check "rm tier" "2" "$(tier_for rm)"
 check "python tier" "2" "$(tier_for python)"
 check "python3 tier" "2" "$(tier_for python3)"
+argv=(python "~/tiktok_cover.py")
+expand_python_script_path
+check "python tilde path expands without a shell" "$HOME/tiktok_cover.py" "${argv[1]}"
 argv=(python "$HOME/tiktok_cover.py")
 if local_validate "python ~/tiktok_cover.py" 2; then
   check "python script requires Tier 2 approval" "1" "1"

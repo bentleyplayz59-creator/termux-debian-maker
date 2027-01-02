@@ -116,7 +116,16 @@ def risk(command):
     if name.startswith("termux-"): return "May invoke a Termux or Android-facing integration."
     return "Tier 2 operation can change device state; review its arguments."
 
+def expand_python_script_path(argv):
+    """Expand ~/ only for the Python script filename; never invoke a shell."""
+    result = list(argv)
+    if len(result) > 1 and result[0] in {"python", "python3"} and result[1].startswith("~/"):
+        result[1] = str(Path.home() / result[1][2:])
+    return result
+
+
 def execute(a,tier):
+    a = expand_python_script_path(a)
     env=os.environ.copy(); env.update({"GIT_PAGER":"cat","PAGER":"cat","GIT_CONFIG_NOSYSTEM":"1","GIT_OPTIONAL_LOCKS":"0"})
     try:
         r=subprocess.run(a,shell=False,capture_output=True,text=True,timeout=90 if tier==2 else 20,env=env,cwd=str(Path.home()))

@@ -1,10 +1,11 @@
 import io
 import tarfile
 import tempfile
+from pathlib import Path
 import unittest
 from contextlib import redirect_stdout
 from unittest.mock import patch
-from termux_mcp.client import GuardError, parse, clear_terminal, confirm_on_device
+from termux_mcp.client import GuardError, parse, clear_terminal, confirm_on_device, expand_python_script_path
 from termux_mcp.packaging import PackageError, init_package, build_package
 
 class PolicyTests(unittest.TestCase):
@@ -38,6 +39,10 @@ class PolicyTests(unittest.TestCase):
 
     def test_python3_script_is_tier_two(self):
         self.assertEqual(parse("python3 ~/tiktok_cover.py", ["python3", "~/tiktok_cover.py"], 2), ["python3", "~/tiktok_cover.py"])
+
+    def test_python_tilde_path_expands_without_a_shell(self):
+        with patch("termux_mcp.client.Path.home", return_value=Path("/data/data/com.termux/files/home")):
+            self.assertEqual(expand_python_script_path(["python", "~/tiktok_cover.py"]), ["python", "/data/data/com.termux/files/home/tiktok_cover.py"])
 
     def test_python_script_cannot_run_at_tier_one(self):
         with self.assertRaises(GuardError):
