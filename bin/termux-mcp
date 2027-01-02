@@ -214,17 +214,17 @@ do_on() {
         command_id="$(decode64 "${lines[1]:-}")"
         lock_token="$(decode64 "${lines[2]:-}")"
         tier="${lines[3]:-0}"
-        approved="${lines[4]:-NO}"
-        command_b64="${lines[5]:-}"
-        count="${lines[6]:-0}"
+        command_b64="${lines[4]:-}"
+        count="${lines[5]:-0}"
         [[ "$count" =~ ^[0-9]{1,2}$ ]] || { say_error "Invalid argv count."; sleep 1; continue; }
         local command_text
         command_text="$(decode64 "$command_b64")"
         argv=()
         for ((i=0; i<count; i++)); do
-          item="$(decode64 "${lines[$((7+i))]:-}")"
+          item="$(decode64 "${lines[$((6+i))]:-}")"
           argv+=("$item")
         done
+        approved="${lines[$((6+count))]:-NO}"
         if ! local_validate "$command_text" "$tier"; then
           local err="Rejected by local Termux policy."
           local err64
