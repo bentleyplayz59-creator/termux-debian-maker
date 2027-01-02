@@ -58,10 +58,15 @@ if grep -Fq 'approved" != "YES"' "$(dirname "$0")/../bin/termux-mcp"; then
 else
   check "Tier 2 fails closed without explicit yes" "1" "0"
 fi
-if grep -Fq 'nohup "$0" __listener' "$(dirname "$0")/../bin/termux-mcp"; then
-  check "listener starts in background" "1" "1"
+if grep -Fq '"$0" __listener 2>&1 | tee -a "$LOG_FILE"' "$(dirname "$0")/../bin/termux-mcp"; then
+  check "listener starts visibly in foreground" "1" "1"
 else
-  check "listener starts in background" "1" "0"
+  check "listener starts visibly in foreground" "1" "0"
+fi
+if grep -Fq 'nohup "$0" __listener' "$(dirname "$0")/../bin/termux-mcp"; then
+  check "background listener launch removed" "0" "1"
+else
+  check "background listener launch removed" "0" "0"
 fi
 if (( failures == 0 )); then printf 'All native policy checks passed.\n'; else printf '%s policy checks failed.\n' "$failures"; exit 1; fi
 
